@@ -792,17 +792,82 @@ fun AdministradorScreen(
                                     singleLine = true
                                 )
 
+
+                                var mostrarCalendario by rememberSaveable {
+                                    mutableStateOf(false)
+                                }
+
                                 OutlinedTextField(
                                     value = fechaTexto,
-                                    onValueChange = {
-                                        fechaTexto = it
-                                        errorFormulario = null
-                                    },
+                                    onValueChange = {},
                                     label = { Text("Fecha de vencimiento") },
-                                    placeholder = { Text("AAAA-MM-DD") },
+                                    placeholder = { Text("Selecciona una fecha") },
                                     modifier = Modifier.fillMaxWidth(),
-                                    singleLine = true
+                                    readOnly = true,
+                                    singleLine = true,
+                                    trailingIcon = {
+                                        TextButton(
+                                            onClick = { mostrarCalendario = true }
+                                        ) {
+                                            Text("Calendario")
+                                        }
+                                    }
                                 )
+
+                                if (mostrarCalendario) {
+                                    val fechaInicial = runCatching {
+                                        LocalDate.parse(fechaTexto)
+                                            .atStartOfDay(java.time.ZoneOffset.UTC)
+                                            .toInstant()
+                                            .toEpochMilli()
+                                    }.getOrNull()
+
+                                    val estadoCalendario =
+                                        androidx.compose.material3.rememberDatePickerState(
+                                            initialSelectedDateMillis = fechaInicial
+                                        )
+
+                                    androidx.compose.material3.DatePickerDialog(
+                                        onDismissRequest = {
+                                            mostrarCalendario = false
+                                        },
+                                        confirmButton = {
+                                            TextButton(
+                                                onClick = {
+                                                    estadoCalendario.selectedDateMillis?.let { millis ->
+                                                        fechaTexto = java.time.Instant
+                                                            .ofEpochMilli(millis)
+                                                            .atZone(java.time.ZoneOffset.UTC)
+                                                            .toLocalDate()
+                                                            .toString()
+
+                                                        errorFormulario = null
+                                                    }
+
+                                                    mostrarCalendario = false
+                                                },
+                                                enabled = estadoCalendario.selectedDateMillis != null
+                                            ) {
+                                                Text("Aceptar")
+                                            }
+                                        },
+                                        dismissButton = {
+                                            TextButton(
+                                                onClick = {
+                                                    mostrarCalendario = false
+                                                }
+                                            ) {
+                                                Text("Cancelar")
+                                            }
+                                        }
+                                    ) {
+                                        androidx.compose.material3.DatePicker(
+                                            state = estadoCalendario,
+                                            showModeToggle = false
+                                        )
+                                    }
+                                }
+
 
                                 if (errorFormulario != null) {
                                     Text(
