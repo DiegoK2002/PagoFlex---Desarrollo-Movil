@@ -51,14 +51,26 @@ import cl.fintech.pagoflex.ui.components.RequisitosContrasena
 import cl.fintech.pagoflex.ui.components.indicadorDesplazamiento
 import cl.fintech.pagoflex.util.Validaciones
 import cl.fintech.pagoflex.viewmodel.CambiarContrasenaViewModel
+import androidx.activity.compose.BackHandler
 
 @Composable
 fun CambiarContrasenaScreen(
     usuario: Usuario,
     onVolver: () -> Unit,
+    esCambioObligatorio: Boolean = false,
+    onCambioExitoso: () -> Unit = {},
     viewModel: CambiarContrasenaViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    BackHandler(enabled = esCambioObligatorio) {
+        onVolver()
+    }
+
+    LaunchedEffect(uiState.cambiada, esCambioObligatorio) {
+        if (esCambioObligatorio && uiState.cambiada) {
+            onCambioExitoso()
+        }
+    }
     val colores = MaterialTheme.colorScheme
     val estadoDesplazamiento = rememberScrollState()
     var mostrarContenido by remember { mutableStateOf(false) }
@@ -86,7 +98,12 @@ fun CambiarContrasenaScreen(
     )
 
     Scaffold(
-        topBar = { BarraSuperiorVolver("Cambiar contraseña", onVolver) },
+        topBar = {
+            BarraSuperiorVolver(
+                if (esCambioObligatorio) "Activar contraseña" else "Cambiar contraseña",
+                onVolver
+            )
+        },
         containerColor = colores.background
     ) { innerPadding ->
         Box(
@@ -119,7 +136,11 @@ fun CambiarContrasenaScreen(
                         color = colores.onBackground
                     )
                     Text(
-                        text = "Actualiza tu contraseña para mantener tu información segura.",
+                        text = if (esCambioObligatorio) {
+                            "Para continuar, debes establecer una contraseña definitiva."
+                        } else {
+                            "Actualiza tu contraseña para mantener tu información segura."
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = colores.onSurfaceVariant
                     )
@@ -168,7 +189,11 @@ fun CambiarContrasenaScreen(
                                     color = colores.onSurface
                                 )
                                 Text(
-                                    text = "Confirma tu identidad y define una clave nueva",
+                                    text = if (esCambioObligatorio) {
+                                        "Crea y confirma tu nueva contraseña"
+                                    } else {
+                                        "Confirma tu identidad y define una clave nueva"
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colores.onSurfaceVariant
                                 )
@@ -177,16 +202,20 @@ fun CambiarContrasenaScreen(
 
                         HorizontalDivider(color = colores.outlineVariant)
 
-                        CampoContrasena(
-                            valor = uiState.contrasenaActual,
-                            onValorCambia = viewModel::onActualCambia,
-                            etiqueta = "Contraseña actual",
-                            visible = uiState.actualVisible,
-                            onAlternarVisible = viewModel::onAlternarActual,
-                            error = uiState.errorActual
-                        )
 
-                        HorizontalDivider(color = colores.outlineVariant)
+                        if (!esCambioObligatorio) {
+                            CampoContrasena(
+                                valor = uiState.contrasenaActual,
+                                onValorCambia = viewModel::onActualCambia,
+                                etiqueta = "Contraseña actual",
+                                visible = uiState.actualVisible,
+                                onAlternarVisible = viewModel::onAlternarActual,
+                                error = uiState.errorActual
+                            )
+
+                            HorizontalDivider(color = colores.outlineVariant)
+                        }
+
 
                         CampoContrasena(
                             valor = uiState.contrasenaNueva,
@@ -238,7 +267,11 @@ fun CambiarContrasenaScreen(
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
-                            text = "La nueva contraseña debe ser diferente de la actual.",
+                            text = if (esCambioObligatorio) {
+                                "La contraseña definitiva debe ser diferente de la temporal."
+                            } else {
+                                "La nueva contraseña debe ser diferente de la actual."
+                            },
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -297,7 +330,7 @@ fun CambiarContrasenaScreen(
                 )
 
                 BotonSecundario(
-                    texto = "Volver",
+                    texto = if (esCambioObligatorio) "Cerrar sesión" else "Volver",
                     onClick = onVolver,
                     modifier = Modifier
                         .fillMaxWidth()

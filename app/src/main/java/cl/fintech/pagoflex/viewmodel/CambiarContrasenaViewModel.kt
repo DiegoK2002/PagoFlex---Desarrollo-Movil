@@ -7,6 +7,7 @@ import cl.fintech.pagoflex.model.CambiarContrasenaUiState
 import cl.fintech.pagoflex.model.Usuario
 import cl.fintech.pagoflex.util.ErroresApi
 import cl.fintech.pagoflex.util.Validaciones
+import cl.fintech.pagoflex.data.remote.CredencialesSesion
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
+import cl.fintech.pagoflex.model.Rol
 
 class CambiarContrasenaViewModel(
     private val repositorio: UsuariosRepository = UsuariosRepository()
@@ -56,21 +58,29 @@ class CambiarContrasenaViewModel(
     private fun validarCampos(usuario: Usuario): Boolean {
         val estado = _uiState.value
 
-        val errorActual = if (estado.contrasenaActual.isEmpty()) {
-            "Ingresa tu contrase\u00f1a actual"
+        val esCambioObligatorio =
+            usuario.rol == Rol.AGENTE && usuario.requiereCambioContrasena
+
+        val errorActual = if (!esCambioObligatorio && estado.contrasenaActual.isEmpty()) {
+            "Ingresa tu contraseña actual"
         } else {
             null
         }
+
 
         val errorNueva = Validaciones.validarContrasena(
             contrasena = estado.contrasenaNueva,
             correo = usuario.correo,
             nombres = usuario.nombres
-        ) ?: if (estado.contrasenaNueva == estado.contrasenaActual) {
-            "La nueva contrase\u00f1a debe ser distinta de la actual"
+        ) ?: if (
+            !esCambioObligatorio &&
+            estado.contrasenaNueva == estado.contrasenaActual
+        ) {
+            "La nueva contraseña debe ser distinta de la actual"
         } else {
             null
         }
+
 
         val errorRepetir = Validaciones.validarRepeticion(
             estado.contrasenaNueva,
@@ -104,13 +114,28 @@ class CambiarContrasenaViewModel(
 
         viewModelScope.launch {
             try {
-                repositorio.cambiarContrasena(
-                    idUsuario = usuario.id,
-                    contrasenaActual = estado.contrasenaActual,
-                    contrasenaNueva = estado.contrasenaNueva
+
+
+                if (usuario.rol == Rol.AGENTE && usuario.requiereCambioContrasena) {
+                    repositorio.activarContrasena(
+                        contrasenaNueva = estado.contrasenaNueva
+                    )
+                } else {
+                    repositorio.cambiarContrasena(
+                        idUsuario = usuario.id,
+                        contrasenaActual = estado.contrasenaActual,
+                        contrasenaNueva = estado.contrasenaNueva
+                    )
+                }
+
+
+                CredencialesSesion.establecer(
+                    correo = usuario.correo,
+                    contrasena = estado.contrasenaNueva
                 )
 
                 _uiState.value = CambiarContrasenaUiState(cambiada = true)
+
 
             } catch (error: CancellationException) {
                 throw error

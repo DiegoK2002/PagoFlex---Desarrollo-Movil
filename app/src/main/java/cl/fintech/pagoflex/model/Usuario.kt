@@ -7,7 +7,8 @@ data class Usuario(
     val apellidos: String,
     val correo: String,
     val comuna: String,
-    val rol: Rol
+    val rol: Rol,
+    val requiereCambioContrasena: Boolean = false
 ) {
     val nombreCompleto: String
         get() = "$nombres $apellidos"

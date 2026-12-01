@@ -30,7 +30,8 @@ data class UsuarioResponse(
     val comuna: String,
     val rol: String,
     val fotoArchivoId: String?,
-    val activo: Boolean
+    val activo: Boolean,
+    val requiereCambioContrasena: Boolean = false
 )
 
 data class ActualizarUsuarioRequest(
@@ -42,6 +43,10 @@ data class ActualizarUsuarioRequest(
 
 data class CambiarContrasenaRequest(
     val contrasenaActual: String,
+    val contrasenaNueva: String
+)
+
+data class ActivarContrasenaRequest(
     val contrasenaNueva: String
 )
 
@@ -80,6 +85,11 @@ interface UsuariosApi {
     suspend fun cambiarContrasena(
         @Path("id") idUsuario: Long,
         @Body datos: CambiarContrasenaRequest
+    )
+
+    @PUT("api/v1/usuarios/activar-contrasena")
+    suspend fun activarContrasena(
+        @Body datos: ActivarContrasenaRequest
     )
 
     @PUT("api/v1/usuarios/recuperar-contrasena")

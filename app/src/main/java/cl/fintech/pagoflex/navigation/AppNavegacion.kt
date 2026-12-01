@@ -132,24 +132,36 @@ fun AppNavegacion() {
 
         composable(Ruta.InicioSesion.ruta) {
             InicioSesionScreen(
+
                 onInicioExitoso = { usuario ->
-                    fotoPerfilViewModel.cargar(usuario.id)
                     pagosViewModel.limpiar()
                     sesionViewModel.iniciarSesion(usuario)
-                    compromisosViewModel.cargar(usuario.id)
-                    reportesViewModel.cargar(usuario)
-                    if (usuario.rol == Rol.USUARIO_FINAL) {
-                        cotizacionesViewModel.consultar()
-                    }
-                    val destino = when (usuario.rol) {
-                        Rol.USUARIO_FINAL -> Ruta.Compromisos.ruta
-                        Rol.AGENTE -> Ruta.InicioAgente.ruta
-                        Rol.ADMINISTRADOR -> Ruta.Administrador.ruta
-                    }
-                    navController.navigate(destino) {
-                        popUpTo(Ruta.InicioSesion.ruta) { inclusive = true }
+
+                    if (usuario.rol == Rol.AGENTE && usuario.requiereCambioContrasena) {
+                        navController.navigate(Ruta.CambiarContrasena.ruta) {
+                            popUpTo(Ruta.InicioSesion.ruta) { inclusive = true }
+                        }
+                    } else {
+                        fotoPerfilViewModel.cargar(usuario.id)
+                        compromisosViewModel.cargar(usuario.id)
+                        reportesViewModel.cargar(usuario)
+
+                        if (usuario.rol == Rol.USUARIO_FINAL) {
+                            cotizacionesViewModel.consultar()
+                        }
+
+                        val destino = when (usuario.rol) {
+                            Rol.USUARIO_FINAL -> Ruta.Compromisos.ruta
+                            Rol.AGENTE -> Ruta.InicioAgente.ruta
+                            Rol.ADMINISTRADOR -> Ruta.Administrador.ruta
+                        }
+
+                        navController.navigate(destino) {
+                            popUpTo(Ruta.InicioSesion.ruta) { inclusive = true }
+                        }
                     }
                 },
+
                 onCrearCuenta = { navController.navigate(Ruta.Registro.ruta) },
                 onRecuperarContrasena = {
                     navController.navigate(Ruta.RecuperarContrasena.ruta)
@@ -270,15 +282,47 @@ fun AppNavegacion() {
             }
         }
 
+
         composable(Ruta.CambiarContrasena.ruta) {
             val usuario = usuarioActual
+
             if (usuario != null) {
+                val esObligatorio =
+                    usuario.rol == Rol.AGENTE && usuario.requiereCambioContrasena
+
                 CambiarContrasenaScreen(
                     usuario = usuario,
-                    onVolver = { volverSiCorresponde(Ruta.CambiarContrasena.ruta) }
+                    esCambioObligatorio = esObligatorio,
+                    onVolver = {
+                        if (esObligatorio) {
+                            cerrarSesion()
+                        } else {
+                            volverSiCorresponde(Ruta.CambiarContrasena.ruta)
+                        }
+                    },
+                    onCambioExitoso = {
+                        if (esObligatorio) {
+                            val usuarioActualizado = usuario.copy(
+                                requiereCambioContrasena = false
+                            )
+
+                            sesionViewModel.actualizarUsuario(usuarioActualizado)
+
+                            fotoPerfilViewModel.cargar(usuarioActualizado.id)
+                            compromisosViewModel.cargar(usuarioActualizado.id)
+                            reportesViewModel.cargar(usuarioActualizado)
+
+                            navController.navigate(Ruta.InicioAgente.ruta) {
+                                popUpTo(Ruta.CambiarContrasena.ruta) {
+                                    inclusive = true
+                                }
+                            }
+                        }
+                    }
                 )
             }
         }
+
 
         composable(Ruta.Administrador.ruta) {
             val usuario = usuarioActual

@@ -49,6 +49,18 @@ class UsuariosRepository(
         )
     }
 
+
+    suspend fun activarContrasena(
+        contrasenaNueva: String
+    ) {
+        api.activarContrasena(
+            ActivarContrasenaRequest(
+                contrasenaNueva = contrasenaNueva
+            )
+        )
+    }
+
+
     suspend fun recuperarContrasena(
         correo: String,
         rut: String,

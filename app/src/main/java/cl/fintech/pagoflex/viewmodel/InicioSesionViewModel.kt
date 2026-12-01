@@ -104,12 +104,13 @@ class InicioSesionViewModel(application: Application) : AndroidViewModel(applica
 
                 val usuario = Usuario(
                     id = respuesta.idUsuario,
-                    rut = respuesta.rut,
+                    rut = respuesta.rut.orEmpty(),
                     nombres = respuesta.nombres,
                     apellidos = respuesta.apellidos,
                     correo = respuesta.correo,
-                    comuna = respuesta.comuna,
-                    rol = rol
+                    comuna = respuesta.comuna.orEmpty(),
+                    rol = rol,
+                    requiereCambioContrasena = respuesta.requiereCambioContrasena
                 )
 
                 CredencialesSesion.establecer(
