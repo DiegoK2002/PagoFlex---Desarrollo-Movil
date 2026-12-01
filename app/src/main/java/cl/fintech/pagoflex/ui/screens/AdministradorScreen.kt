@@ -110,6 +110,10 @@ fun AdministradorScreen(
     var idUsuarioParaDesactivar by rememberSaveable { mutableStateOf<Long?>(null) }
 
     var mostrarRegistroUsuario by rememberSaveable { mutableStateOf(false) }
+    var mostrarCrearAgente by rememberSaveable { mutableStateOf(false) }
+    var nombresAgente by rememberSaveable { mutableStateOf("") }
+    var apellidosAgente by rememberSaveable { mutableStateOf("") }
+    var errorAgente by rememberSaveable { mutableStateOf<String?>(null) }
     var nombresRegistro by rememberSaveable { mutableStateOf("") }
     var apellidosRegistro by rememberSaveable { mutableStateOf("") }
     var rutNumeroRegistro by rememberSaveable { mutableStateOf("") }
@@ -251,7 +255,14 @@ fun AdministradorScreen(
         viewModel.cargarCompromisosPorUsuario(idUsuarioConsulta ?: 0L)
     }
 
+
     LaunchedEffect(mensaje) {
+        if (mensaje == "Agente creado correctamente.") {
+            nombresAgente = ""
+            apellidosAgente = ""
+            errorAgente = null
+        }
+
         if (mensaje == "Compromiso actualizado correctamente." &&
             idCompromisoEnEdicion != null
         ) {
@@ -630,15 +641,18 @@ fun AdministradorScreen(
                 }
 
                 if (mensaje != null) {
+
                     val esExito = mensaje == "Compromiso asignado correctamente." ||
                             mensaje == "Compromiso actualizado correctamente." ||
                             mensaje == "Compromiso anulado correctamente." ||
                             mensaje == "Usuario registrado correctamente." ||
                             mensaje == "Usuario actualizado correctamente." ||
                             mensaje == "Usuario desactivado correctamente." ||
+                            mensaje == "Agente creado correctamente." ||
                             mensaje == "Empresa registrada correctamente." ||
                             mensaje == "Empresa actualizada correctamente." ||
                             mensaje == "Empresa anulada correctamente."
+
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(18.dp),
@@ -1058,11 +1072,14 @@ fun AdministradorScreen(
                                     descripcion = "Registra nuevas cuentas o actualiza los datos de usuarios existentes."
                                 )
 
+
                                 Button(
                                     onClick = {
                                         mostrarRegistroUsuario = !mostrarRegistroUsuario
+                                        mostrarCrearAgente = false
                                         errorRegistroUsuario = null
                                         viewModel.limpiarMensaje()
+
                                         if (!mostrarRegistroUsuario) {
                                             contrasenaRegistro = ""
                                             repetirContrasenaRegistro = ""
@@ -1082,11 +1099,104 @@ fun AdministradorScreen(
                                     )
                                 }
 
-                                if (mostrarRegistroUsuario) {
+                                Button(
+                                    onClick = {
+                                        mostrarCrearAgente = !mostrarCrearAgente
+                                        mostrarRegistroUsuario = false
+                                        contrasenaRegistro = ""
+                                        repetirContrasenaRegistro = ""
+                                        errorAgente = null
+                                        viewModel.limpiarMensaje()
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    enabled = !guardando && !cargando
+                                ) {
+                                    Text(
+                                        text = if (mostrarCrearAgente) {
+                                            "Volver a gestionar usuarios"
+                                        } else {
+                                            "Crear agente"
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+
+
+
+                                if (mostrarCrearAgente) {
+                                    Text(
+                                        text = "Crear agente",
+                                        style = MaterialTheme.typography.titleLarge
+                                    )
+
+                                    Text(
+                                        text = "Ingresa los nombres y apellidos. El correo y la contraseña temporal se generarán automáticamente.",
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+
+                                    OutlinedTextField(
+                                        value = nombresAgente,
+                                        onValueChange = {
+                                            nombresAgente = it.take(40)
+                                            errorAgente = null
+                                            viewModel.limpiarMensaje()
+                                        },
+                                        label = { Text("Nombres") },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        singleLine = true,
+                                        enabled = !guardando
+                                    )
+
+                                    OutlinedTextField(
+                                        value = apellidosAgente,
+                                        onValueChange = {
+                                            apellidosAgente = it.take(40)
+                                            errorAgente = null
+                                            viewModel.limpiarMensaje()
+                                        },
+                                        label = { Text("Apellidos") },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        singleLine = true,
+                                        enabled = !guardando
+                                    )
+
+                                    if (errorAgente != null) {
+                                        Text(
+                                            text = errorAgente!!,
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    }
+
+                                    Button(
+                                        onClick = {
+                                            errorAgente = listOf(
+                                                Validaciones.validarNombre(nombresAgente, "nombres"),
+                                                Validaciones.validarNombre(apellidosAgente, "apellidos")
+                                            ).firstOrNull { it != null }
+
+                                            if (errorAgente == null) {
+                                                viewModel.crearAgente(
+                                                    nombres = Validaciones.normalizarNombre(nombresAgente),
+                                                    apellidos = Validaciones.normalizarNombre(apellidosAgente)
+                                                )
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        enabled = !guardando && !cargando
+                                    ) {
+                                        Text(
+                                            text = if (guardando) "Creando..." else "Crear agente",
+                                            modifier = Modifier.fillMaxWidth(),
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                } else if (mostrarRegistroUsuario) {
                                     Text(
                                         text = "Registrar usuario",
                                         style = MaterialTheme.typography.titleLarge
                                     )
+
                                     Text(
                                         text = "La cuenta nueva tendrá el rol Usuario final.",
                                         style = MaterialTheme.typography.bodyMedium

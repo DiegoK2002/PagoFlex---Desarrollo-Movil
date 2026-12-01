@@ -28,7 +28,12 @@ class AdministradorRepository(
 
 
     suspend fun listarUsuarios(): List<UsuarioResponse> {
-        return usuariosApi.listarUsuarios()
+        return usuariosApi.listarUsuarios().map { usuario ->
+            usuario.copy(
+                rut = usuario.rut.orEmpty(),
+                comuna = usuario.comuna.orEmpty()
+            )
+        }
     }
 
     suspend fun listarEmpresas(): List<EmpresaRemota> {
@@ -139,6 +144,29 @@ class AdministradorRepository(
     ): UsuarioResponse {
         return usuariosApi.registrarUsuario(datos)
     }
+
+
+    suspend fun crearAgente(
+        nombres: String,
+        apellidos: String
+    ): UsuarioResponse {
+        require(nombres.isNotBlank() && apellidos.isNotBlank()) {
+            "Debes ingresar nombres y apellidos."
+        }
+
+        return usuariosApi.crearAgente(
+            CrearAgenteRequest(
+                nombres = nombres.trim(),
+                apellidos = apellidos.trim()
+            )
+        ).let { agente ->
+            agente.copy(
+                rut = agente.rut.orEmpty(),
+                comuna = agente.comuna.orEmpty()
+            )
+        }
+    }
+
 
 
 

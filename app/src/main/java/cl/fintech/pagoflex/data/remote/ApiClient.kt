@@ -33,9 +33,12 @@ object ApiClient {
                     original
                 }
 
+
                 cadena.proceed(solicitud)
             }
+            .readTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
             .build()
+
     }
     val retrofit: Retrofit by lazy {
         Retrofit.Builder()

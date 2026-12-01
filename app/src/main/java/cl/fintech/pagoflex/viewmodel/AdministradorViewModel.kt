@@ -546,6 +546,45 @@ class AdministradorViewModel : ViewModel() {
     }
 
 
+    fun crearAgente(
+        nombres: String,
+        apellidos: String
+    ) {
+        if (_guardando.value) return
+
+        if (nombres.isBlank() || apellidos.isBlank()) {
+            _mensaje.value = "Ingresa nombres y apellidos."
+            return
+        }
+
+        viewModelScope.launch {
+            _guardando.value = true
+            _mensaje.value = null
+
+            try {
+                val agenteCreado = repositorio.crearAgente(
+                    nombres = nombres,
+                    apellidos = apellidos
+                )
+
+                _usuarios.value = _usuarios.value.filterNot {
+                    it.idUsuario == agenteCreado.idUsuario
+                } + agenteCreado
+
+                _mensaje.value = "Agente creado correctamente."
+
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _mensaje.value = "No se pudo crear el agente."
+            } finally {
+                _guardando.value = false
+            }
+        }
+    }
+
+
+
 
     fun limpiarMensaje() {
         _mensaje.value = null

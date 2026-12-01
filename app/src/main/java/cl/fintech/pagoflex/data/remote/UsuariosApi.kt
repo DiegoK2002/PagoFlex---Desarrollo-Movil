@@ -21,6 +21,11 @@ data class RegistroUsuarioRequest(
     val comuna: String
 )
 
+data class CrearAgenteRequest(
+    val nombres: String,
+    val apellidos: String
+)
+
 data class UsuarioResponse(
     val idUsuario: Long,
     val rut: String,
@@ -68,6 +73,11 @@ interface UsuariosApi {
     @POST("api/v1/usuarios/registro")
     suspend fun registrarUsuario(
         @Body datos: RegistroUsuarioRequest
+    ): UsuarioResponse
+
+    @POST("api/v1/usuarios/agentes")
+    suspend fun crearAgente(
+        @Body datos: CrearAgenteRequest
     ): UsuarioResponse
 
     @DELETE("api/v1/usuarios/{id}")
