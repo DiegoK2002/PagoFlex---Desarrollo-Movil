@@ -272,14 +272,17 @@ fun RecuperarContrasenaScreen(
                         }
                     }
 
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .graphicsLayer {
-                                alpha = avanceContrasena
-                                translationY = (1f - avanceContrasena) * 12.dp.toPx()
-                            },
-                        shape = RoundedCornerShape(24.dp),
+
+                    if (uiState.codigoSolicitado) {
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .graphicsLayer {
+                                    alpha = avanceContrasena
+                                    translationY = (1f - avanceContrasena) * 12.dp.toPx()
+                                },
+
+                            shape = RoundedCornerShape(24.dp),
                         colors = CardDefaults.cardColors(containerColor = colores.surface),
                         border = BorderStroke(1.dp, colores.outlineVariant),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
@@ -320,7 +323,23 @@ fun RecuperarContrasenaScreen(
                                 }
                             }
 
+
                             HorizontalDivider(color = colores.outlineVariant)
+
+                            Text(
+                                text = "Introduce el código de 6 dígitos recibido en el Gmail configurado para PagoFlex.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colores.onSurfaceVariant
+                            )
+
+                            CampoTexto(
+                                valor = uiState.codigo,
+                                onValorCambia = viewModel::onCodigoCambia,
+                                etiqueta = "Código de verificación",
+                                icono = Icons.Default.Shield,
+                                error = uiState.errorCodigo,
+                                tipoTeclado = KeyboardType.Number
+                            )
 
                             CampoContrasena(
                                 valor = uiState.contrasenaNueva,
@@ -331,6 +350,7 @@ fun RecuperarContrasenaScreen(
                                 error = uiState.errorContrasena
                             )
 
+
                             RequisitosContrasena(
                                 requisitos = Validaciones.requisitosContrasena(
                                     uiState.contrasenaNueva,
@@ -338,6 +358,7 @@ fun RecuperarContrasenaScreen(
                                     ""
                                 )
                             )
+
 
                             CampoContrasena(
                                 valor = uiState.repetirContrasena,
@@ -348,9 +369,11 @@ fun RecuperarContrasenaScreen(
                                 error = uiState.errorRepetir
                             )
                         }
+                        }
                     }
 
                     Surface(
+
                         modifier = Modifier
                             .fillMaxWidth()
                             .graphicsLayer {
@@ -394,7 +417,14 @@ fun RecuperarContrasenaScreen(
                     }
 
                     BotonPrincipal(
-                        texto = if (uiState.enviando) "Guardando..." else "Restablecer contraseña",
+
+                        texto = when {
+                            uiState.enviando && !uiState.codigoSolicitado -> "Solicitando código..."
+                            uiState.enviando -> "Restableciendo contraseña..."
+                            !uiState.codigoSolicitado -> "Solicitar código"
+                            else -> "Confirmar recuperación"
+                        },
+
                         onClick = viewModel::onRecuperar,
                         habilitado = !uiState.enviando,
                         modifier = Modifier

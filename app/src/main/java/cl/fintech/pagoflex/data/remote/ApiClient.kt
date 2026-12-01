@@ -14,10 +14,13 @@ object ApiClient {
                 val original = cadena.request()
                 val ruta = original.url.encodedPath
 
+
                 val esPublica =
                     ruta == "/api/v1/usuarios/login" ||
-                    ruta == "/api/v1/usuarios/registro" ||
-                    ruta == "/api/v1/usuarios/recuperar-contrasena"
+                            ruta == "/api/v1/usuarios/registro" ||
+                            ruta == "/api/v1/usuarios/recuperar-contrasena" ||
+                            ruta == "/api/v1/usuarios/recuperar-contrasena/solicitar-codigo"
+
 
                 val autorizacion = if (esPublica) {
                     null

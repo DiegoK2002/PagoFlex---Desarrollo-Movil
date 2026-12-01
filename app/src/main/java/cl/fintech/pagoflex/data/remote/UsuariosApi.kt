@@ -55,11 +55,19 @@ data class ActivarContrasenaRequest(
     val contrasenaNueva: String
 )
 
-data class RecuperarContrasenaRequest(
+
+data class SolicitarCodigoRecuperacionRequest(
+    val correo: String,
+    val rut: String
+)
+
+data class ConfirmarRecuperacionRequest(
     val correo: String,
     val rut: String,
+    val codigo: String,
     val contrasenaNueva: String
 )
+
 
 interface UsuariosApi {
     @GET("api/v1/usuarios")
@@ -102,8 +110,15 @@ interface UsuariosApi {
         @Body datos: ActivarContrasenaRequest
     )
 
-    @PUT("api/v1/usuarios/recuperar-contrasena")
-    suspend fun recuperarContrasena(
-        @Body datos: RecuperarContrasenaRequest
+
+    @POST("api/v1/usuarios/recuperar-contrasena/solicitar-codigo")
+    suspend fun solicitarCodigoRecuperacion(
+        @Body datos: SolicitarCodigoRecuperacionRequest
     )
+
+    @PUT("api/v1/usuarios/recuperar-contrasena")
+    suspend fun confirmarRecuperacion(
+        @Body datos: ConfirmarRecuperacionRequest
+    )
+
 }

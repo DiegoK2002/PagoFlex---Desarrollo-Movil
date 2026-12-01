@@ -61,17 +61,33 @@ class UsuariosRepository(
     }
 
 
-    suspend fun recuperarContrasena(
+
+    suspend fun solicitarCodigoRecuperacion(
+        correo: String,
+        rut: String
+    ) {
+        api.solicitarCodigoRecuperacion(
+            SolicitarCodigoRecuperacionRequest(
+                correo = correo.trim(),
+                rut = rut.trim()
+            )
+        )
+    }
+
+    suspend fun confirmarRecuperacion(
         correo: String,
         rut: String,
+        codigo: String,
         contrasenaNueva: String
     ) {
-        api.recuperarContrasena(
-            RecuperarContrasenaRequest(
+        api.confirmarRecuperacion(
+            ConfirmarRecuperacionRequest(
                 correo = correo.trim(),
                 rut = rut.trim(),
+                codigo = codigo.trim(),
                 contrasenaNueva = contrasenaNueva
             )
         )
     }
+
 }
