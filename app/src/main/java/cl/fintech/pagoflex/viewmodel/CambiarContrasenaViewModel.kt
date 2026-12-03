@@ -59,7 +59,10 @@ class CambiarContrasenaViewModel(
         val estado = _uiState.value
 
         val esCambioObligatorio =
-            usuario.rol == Rol.AGENTE && usuario.requiereCambioContrasena
+
+            (usuario.rol == Rol.AGENTE || usuario.rol == Rol.ADMINISTRADOR) &&
+                    usuario.requiereCambioContrasena
+
 
         val errorActual = if (!esCambioObligatorio && estado.contrasenaActual.isEmpty()) {
             "Ingresa tu contraseña actual"
@@ -116,7 +119,10 @@ class CambiarContrasenaViewModel(
             try {
 
 
-                if (usuario.rol == Rol.AGENTE && usuario.requiereCambioContrasena) {
+                if (
+                    (usuario.rol == Rol.AGENTE || usuario.rol == Rol.ADMINISTRADOR) &&
+                    usuario.requiereCambioContrasena
+                ) {
                     repositorio.activarContrasena(
                         contrasenaNueva = estado.contrasenaNueva
                     )

@@ -645,6 +645,43 @@ class AdministradorViewModel : ViewModel() {
 
 
 
+    fun crearAdministrador(
+        nombres: String,
+        apellidos: String
+    ) {
+        if (_guardando.value) return
+
+        if (nombres.isBlank() || apellidos.isBlank()) {
+            _mensaje.value = "Ingresa nombres y apellidos."
+            return
+        }
+
+        viewModelScope.launch {
+            _guardando.value = true
+            _mensaje.value = null
+
+            try {
+                val administradorCreado = repositorio.crearAdministrador(
+                    nombres = nombres,
+                    apellidos = apellidos
+                )
+
+                _usuarios.value = _usuarios.value.filterNot {
+                    it.idUsuario == administradorCreado.idUsuario
+                } + administradorCreado
+
+                _mensaje.value = "Administrador creado correctamente."
+
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _mensaje.value = "No se pudo crear el administrador."
+            } finally {
+                _guardando.value = false
+            }
+        }
+    }
+
 
     fun limpiarMensaje() {
         _mensaje.value = null

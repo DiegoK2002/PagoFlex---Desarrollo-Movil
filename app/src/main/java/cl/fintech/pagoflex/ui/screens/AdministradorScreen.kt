@@ -114,6 +114,9 @@ fun AdministradorScreen(
 
     var mostrarRegistroUsuario by rememberSaveable { mutableStateOf(false) }
     var mostrarCrearAgente by rememberSaveable { mutableStateOf(false) }
+    var crearAdministradorEnFormulario by rememberSaveable {
+        mutableStateOf(false)
+    }
     var nombresAgente by rememberSaveable { mutableStateOf("") }
     var apellidosAgente by rememberSaveable { mutableStateOf("") }
     var errorAgente by rememberSaveable { mutableStateOf<String?>(null) }
@@ -261,11 +264,16 @@ fun AdministradorScreen(
 
 
     LaunchedEffect(mensaje) {
-        if (mensaje == "Agente creado correctamente.") {
+
+        if (
+            mensaje == "Agente creado correctamente." ||
+            mensaje == "Administrador creado correctamente."
+        ) {
             nombresAgente = ""
             apellidosAgente = ""
             errorAgente = null
         }
+
 
         if (mensaje == "Compromiso actualizado correctamente." &&
             idCompromisoEnEdicion != null
@@ -677,7 +685,9 @@ fun AdministradorScreen(
 
                 if (mensaje != null) {
 
-                    val esExito = mensaje == "Compromiso asignado correctamente." ||
+
+                    val esExito = mensaje == "Administrador creado correctamente." ||
+                            mensaje == "Compromiso asignado correctamente." ||
                             mensaje == "Compromiso actualizado correctamente." ||
                             mensaje == "Compromiso anulado correctamente." ||
                             mensaje == "Compromiso restaurado correctamente." ||
@@ -1274,7 +1284,7 @@ fun AdministradorScreen(
                                         text = if (mostrarCrearAgente) {
                                             "Volver a gestionar usuarios"
                                         } else {
-                                            "Crear agente"
+                                            "Crear agente/administrador"
                                         },
                                         modifier = Modifier.fillMaxWidth(),
                                         textAlign = TextAlign.Center
@@ -1284,10 +1294,39 @@ fun AdministradorScreen(
 
 
                                 if (mostrarCrearAgente) {
+
                                     Text(
-                                        text = "Crear agente",
+                                        text = "Crear agente o administrador",
                                         style = MaterialTheme.typography.titleLarge
                                     )
+
+                                    Text(
+                                        text = if (crearAdministradorEnFormulario) {
+                                            "Tipo de cuenta seleccionado: Administrador"
+                                        } else {
+                                            "Tipo de cuenta seleccionado: Agente"
+                                        },
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+
+                                    Button(
+                                        onClick = {
+                                            crearAdministradorEnFormulario = !crearAdministradorEnFormulario
+                                            errorAgente = null
+                                            viewModel.limpiarMensaje()
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        enabled = !guardando && !cargando
+                                    ) {
+                                        Text(
+                                            text = if (crearAdministradorEnFormulario) {
+                                                "Cambiar a agente"
+                                            } else {
+                                                "Cambiar a administrador"
+                                            }
+                                        )
+                                    }
+
 
                                     Text(
                                         text = "Ingresa los nombres y apellidos. El correo y la contraseña temporal se generarán automáticamente.",
@@ -1334,18 +1373,36 @@ fun AdministradorScreen(
                                                 Validaciones.validarNombre(apellidosAgente, "apellidos")
                                             ).firstOrNull { it != null }
 
+
                                             if (errorAgente == null) {
-                                                viewModel.crearAgente(
-                                                    nombres = Validaciones.normalizarNombre(nombresAgente),
-                                                    apellidos = Validaciones.normalizarNombre(apellidosAgente)
-                                                )
+                                                val nombres = Validaciones.normalizarNombre(nombresAgente)
+                                                val apellidos = Validaciones.normalizarNombre(apellidosAgente)
+
+                                                if (crearAdministradorEnFormulario) {
+                                                    viewModel.crearAdministrador(
+                                                        nombres = nombres,
+                                                        apellidos = apellidos
+                                                    )
+                                                } else {
+                                                    viewModel.crearAgente(
+                                                        nombres = nombres,
+                                                        apellidos = apellidos
+                                                    )
+                                                }
                                             }
+
                                         },
                                         modifier = Modifier.fillMaxWidth(),
                                         enabled = !guardando && !cargando
                                     ) {
                                         Text(
-                                            text = if (guardando) "Creando..." else "Crear agente",
+
+                                            text = when {
+                                                guardando -> "Creando..."
+                                                crearAdministradorEnFormulario -> "Crear administrador"
+                                                else -> "Crear agente"
+                                            },
+
                                             modifier = Modifier.fillMaxWidth(),
                                             textAlign = TextAlign.Center
                                         )

@@ -433,12 +433,31 @@ fun DetalleCompromisoScreen(
                         ) {
                             Text("Folio: ${compromiso.folio}")
                             Text("Vencimiento: ${formatearFecha(compromiso.fechaVencimiento)}")
-                            if (compromiso.numeroCuota != null && compromiso.totalCuotas != null) {
-                                Text("Cuota ${compromiso.numeroCuota} de ${compromiso.totalCuotas}")
+
+                            val totalCuotas = compromiso.totalCuotas ?: 1
+
+                            Text(
+                                text = if (totalCuotas > 1) {
+                                    "Modalidad: $totalCuotas cuotas mensuales"
+                                } else {
+                                    "Modalidad: Pago único"
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+
+                            if (compromiso.numeroCuota != null && totalCuotas > 1) {
+                                Text(
+                                    text = "Cuota ${compromiso.numeroCuota} de $totalCuotas",
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
                             }
-                            if (recargo == 0 && (estaPagado || admiteGestiones)) {
+
+
+                            if (recargo > 0 && (estaPagado || admiteGestiones)) {
                                 Text("Importe original: ${formatearPesos(compromiso.monto)}")
                             }
+
                         }
                     }
                 }

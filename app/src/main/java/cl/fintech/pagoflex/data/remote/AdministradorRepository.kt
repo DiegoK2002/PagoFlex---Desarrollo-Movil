@@ -176,6 +176,27 @@ class AdministradorRepository(
     }
 
 
+    suspend fun crearAdministrador(
+        nombres: String,
+        apellidos: String
+    ): UsuarioResponse {
+        require(nombres.isNotBlank() && apellidos.isNotBlank()) {
+            "Debes ingresar nombres y apellidos."
+        }
+
+        return usuariosApi.crearAdministrador(
+            CrearAgenteRequest(
+                nombres = nombres.trim(),
+                apellidos = apellidos.trim()
+            )
+        ).let { administrador ->
+            administrador.copy(
+                rut = administrador.rut.orEmpty(),
+                comuna = administrador.comuna.orEmpty()
+            )
+        }
+    }
+
 
 
 }

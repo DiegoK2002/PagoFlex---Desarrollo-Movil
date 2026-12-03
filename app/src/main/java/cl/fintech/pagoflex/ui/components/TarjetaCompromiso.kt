@@ -32,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cl.fintech.pagoflex.model.Compromiso
 import cl.fintech.pagoflex.model.EstadoCompromiso
@@ -144,14 +143,14 @@ fun TarjetaCompromiso(
                     }
                 }
 
+
                 Text(
                     text = nombreEmpresa,
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    color = MaterialTheme.colorScheme.onSurface
                 )
+
             }
 
             Surface(
@@ -171,10 +170,22 @@ fun TarjetaCompromiso(
                 Text(
                     text = textoConcepto(compromiso),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                val totalCuotas = compromiso.totalCuotas ?: 1
+
+                Text(
+                    text = if (totalCuotas > 1) {
+                        "$totalCuotas cuotas mensuales"
+                    } else {
+                        "Pago único"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold
+                )
+
                 Crossfade(
                     targetState = importeConvertido ?: formatearPesos(importe),
                     animationSpec = tween(durationMillis = 240),

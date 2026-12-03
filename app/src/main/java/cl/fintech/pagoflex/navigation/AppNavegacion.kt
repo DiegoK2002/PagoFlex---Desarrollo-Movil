@@ -137,7 +137,12 @@ fun AppNavegacion() {
                     pagosViewModel.limpiar()
                     sesionViewModel.iniciarSesion(usuario)
 
-                    if (usuario.rol == Rol.AGENTE && usuario.requiereCambioContrasena) {
+
+                    if (
+                        usuario.requiereCambioContrasena &&
+                        (usuario.rol == Rol.AGENTE || usuario.rol == Rol.ADMINISTRADOR)
+                    ) {
+
                         navController.navigate(Ruta.CambiarContrasena.ruta) {
                             popUpTo(Ruta.InicioSesion.ruta) { inclusive = true }
                         }
@@ -287,8 +292,11 @@ fun AppNavegacion() {
             val usuario = usuarioActual
 
             if (usuario != null) {
+
                 val esObligatorio =
-                    usuario.rol == Rol.AGENTE && usuario.requiereCambioContrasena
+                    usuario.requiereCambioContrasena &&
+                            (usuario.rol == Rol.AGENTE || usuario.rol == Rol.ADMINISTRADOR)
+
 
                 CambiarContrasenaScreen(
                     usuario = usuario,
@@ -312,11 +320,19 @@ fun AppNavegacion() {
                             compromisosViewModel.cargar(usuarioActualizado.id)
                             reportesViewModel.cargar(usuarioActualizado)
 
-                            navController.navigate(Ruta.InicioAgente.ruta) {
+
+                            val destino = when (usuarioActualizado.rol) {
+                                Rol.ADMINISTRADOR -> Ruta.Administrador.ruta
+                                Rol.AGENTE -> Ruta.InicioAgente.ruta
+                                Rol.USUARIO_FINAL -> Ruta.Compromisos.ruta
+                            }
+
+                            navController.navigate(destino) {
                                 popUpTo(Ruta.CambiarContrasena.ruta) {
                                     inclusive = true
                                 }
                             }
+
                         }
                     }
                 )

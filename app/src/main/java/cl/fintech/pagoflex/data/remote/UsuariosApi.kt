@@ -88,6 +88,11 @@ interface UsuariosApi {
         @Body datos: CrearAgenteRequest
     ): UsuarioResponse
 
+    @POST("api/v1/usuarios/administradores")
+    suspend fun crearAdministrador(
+        @Body datos: CrearAgenteRequest
+    ): UsuarioResponse
+
     @DELETE("api/v1/usuarios/{id}")
     suspend fun desactivarUsuario(
         @Path("id") idUsuario: Long
