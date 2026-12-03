@@ -134,13 +134,15 @@ class AdministradorViewModel : ViewModel() {
     }
 
 
+
     fun actualizarCompromiso(
         idCompromiso: Long,
         idUsuario: Long,
         idEmpresa: Long,
         nombre: String,
         monto: BigDecimal,
-        fechaVencimiento: String
+        fechaVencimiento: String,
+        totalCuotas: Int
     ) {
         if (_guardando.value) return
 
@@ -150,7 +152,8 @@ class AdministradorViewModel : ViewModel() {
             idEmpresa <= 0L ||
             nombre.isBlank() ||
             monto <= BigDecimal.ZERO ||
-            fechaVencimiento.isBlank()
+            fechaVencimiento.isBlank() ||
+            totalCuotas !in 1..12
         ) {
             _mensaje.value = "Completa todos los campos."
             return
@@ -169,7 +172,8 @@ class AdministradorViewModel : ViewModel() {
                             idEmpresa = idEmpresa,
                             nombre = nombre.trim(),
                             monto = monto,
-                            fechaVencimiento = fechaVencimiento
+                            fechaVencimiento = fechaVencimiento,
+                            totalCuotas = totalCuotas
                         )
                     )
 
@@ -196,6 +200,7 @@ class AdministradorViewModel : ViewModel() {
             }
         }
     }
+
 
 
 

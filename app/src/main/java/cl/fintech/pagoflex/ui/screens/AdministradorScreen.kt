@@ -93,6 +93,9 @@ fun AdministradorScreen(
     var montoTexto by rememberSaveable { mutableStateOf("") }
     var fechaTexto by rememberSaveable { mutableStateOf("") }
     var idCompromisoEnEdicion by rememberSaveable { mutableStateOf<Long?>(null) }
+    var totalCuotas by rememberSaveable {
+        mutableStateOf(1)
+    }
     var errorFormulario by rememberSaveable { mutableStateOf<String?>(null) }
 
     var idUsuarioConsulta by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -236,6 +239,7 @@ fun AdministradorScreen(
 
     fun limpiarFormulario() {
         idCompromisoEnEdicion = null
+        totalCuotas = 1
         idUsuario = null
         idEmpresa = null
         nombre = ""
@@ -267,6 +271,7 @@ fun AdministradorScreen(
             idCompromisoEnEdicion != null
         ) {
             idCompromisoEnEdicion = null
+            totalCuotas = 1
             idUsuario = null
             idEmpresa = null
             nombre = ""
@@ -715,10 +720,6 @@ fun AdministradorScreen(
                 ) { seccionVisible ->
                     if (seccionVisible == "asignar") {
 
-                        var totalCuotas by rememberSaveable {
-                            mutableStateOf(1)
-                        }
-
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(24.dp),
@@ -829,37 +830,37 @@ fun AdministradorScreen(
                                 )
 
 
-                                if (idCompromisoEnEdicion == null) {
-                                    Column(
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Text(
-                                            text = "Cantidad de cuotas: $totalCuotas",
-                                            style = MaterialTheme.typography.titleMedium
-                                        )
 
-                                        androidx.compose.material3.Slider(
-                                            value = totalCuotas.toFloat(),
-                                            onValueChange = {
-                                                totalCuotas = it.toInt().coerceIn(1, 12)
-                                                errorFormulario = null
-                                            },
-                                            valueRange = 1f..12f,
-                                            steps = 10,
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = "Cantidad de cuotas: $totalCuotas",
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
 
-                                        Text(
-                                            text = if (totalCuotas == 1) {
-                                                "Pago único"
-                                            } else {
-                                                "$totalCuotas cuotas mensuales"
-                                            },
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
+                                    androidx.compose.material3.Slider(
+                                        value = totalCuotas.toFloat(),
+                                        onValueChange = {
+                                            totalCuotas = it.toInt().coerceIn(1, 12)
+                                            errorFormulario = null
+                                        },
+                                        valueRange = 1f..12f,
+                                        steps = 10,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+
+                                    Text(
+                                        text = if (totalCuotas == 1) {
+                                            "Pago único"
+                                        } else {
+                                            "$totalCuotas cuotas mensuales"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
+
 
 
                                 var mostrarCalendario by rememberSaveable {
@@ -978,7 +979,8 @@ fun AdministradorScreen(
                                                         idEmpresa = empresaSeleccionada.idEmpresa,
                                                         nombre = nombre.trim(),
                                                         monto = monto,
-                                                        fechaVencimiento = fecha.toString()
+                                                        fechaVencimiento = fecha.toString(),
+                                                        totalCuotas = totalCuotas
                                                     )
                                                 } else {
                                                     viewModel.asignarCompromiso(
@@ -1175,6 +1177,7 @@ fun AdministradorScreen(
                                                                     nombre = compromiso.nombre
                                                                     montoTexto = compromiso.monto.toPlainString()
                                                                     fechaTexto = compromiso.fechaVencimiento
+                                                                    totalCuotas = (compromiso.totalCuotas ?: 1).coerceIn(1, 12)
                                                                     errorFormulario = null
                                                                     viewModel.limpiarMensaje()
                                                                     seccion = "asignar"
