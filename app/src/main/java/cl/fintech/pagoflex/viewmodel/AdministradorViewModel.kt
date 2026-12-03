@@ -77,7 +77,8 @@ class AdministradorViewModel : ViewModel() {
         idEmpresa: Long,
         nombre: String,
         monto: BigDecimal,
-        fechaVencimiento: String
+        fechaVencimiento: String,
+        totalCuotas: Int
     ) {
         if (_guardando.value) return
 
@@ -86,7 +87,8 @@ class AdministradorViewModel : ViewModel() {
             idEmpresa <= 0L ||
             nombre.isBlank() ||
             monto <= BigDecimal.ZERO ||
-            fechaVencimiento.isBlank()
+            fechaVencimiento.isBlank() ||
+            totalCuotas !in 1..12
         ) {
             _mensaje.value = "Completa todos los campos."
             return
@@ -103,7 +105,8 @@ class AdministradorViewModel : ViewModel() {
                         idEmpresa = idEmpresa,
                         nombre = nombre.trim(),
                         monto = monto,
-                        fechaVencimiento = fechaVencimiento
+                        fechaVencimiento = fechaVencimiento,
+                        totalCuotas = totalCuotas
                     )
                 )
 
@@ -249,10 +252,20 @@ class AdministradorViewModel : ViewModel() {
             try {
                 repositorio.anularCompromiso(idCompromiso)
 
-                _compromisos.value =
-                    _compromisos.value.filterNot {
-                        it.idCompromiso == idCompromiso
+
+                _compromisos.value = _compromisos.value.map { compromiso ->
+                    if (compromiso.idCompromiso == idCompromiso) {
+                        compromiso.copy(activo = false)
+                    } else {
+                        compromiso
                     }
+                }
+
+
+                idUsuarioConsultaActual?.let { idUsuario ->
+                    cargarCompromisosPorUsuario(idUsuario)
+                }
+
 
                 _mensaje.value =
                     "Compromiso anulado correctamente."
@@ -262,6 +275,48 @@ class AdministradorViewModel : ViewModel() {
             } catch (e: Exception) {
                 _mensaje.value =
                     "No se pudo anular el compromiso."
+            } finally {
+                _guardando.value = false
+            }
+        }
+    }
+
+
+    fun restaurarCompromiso(idCompromiso: Long) {
+        if (_guardando.value) return
+
+        if (idCompromiso <= 0L) {
+            _mensaje.value = "Compromiso no válido."
+            return
+        }
+
+        viewModelScope.launch {
+            _guardando.value = true
+            _mensaje.value = null
+
+            try {
+                val restaurado = repositorio.restaurarCompromiso(idCompromiso)
+
+                _compromisos.value = _compromisos.value.map { compromiso ->
+                    if (compromiso.idCompromiso == idCompromiso) {
+                        restaurado
+                    } else {
+                        compromiso
+                    }
+                }
+
+
+                idUsuarioConsultaActual?.let { idUsuario ->
+                    cargarCompromisosPorUsuario(idUsuario)
+                }
+
+
+                _mensaje.value = "Compromiso restaurado correctamente."
+
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _mensaje.value = "No se pudo restaurar el compromiso."
             } finally {
                 _guardando.value = false
             }

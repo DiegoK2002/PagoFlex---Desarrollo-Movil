@@ -26,7 +26,7 @@ fun CompromisoRemoto.aCompromiso(): Compromiso {
         codigoEmpresa = idEmpresa.toString(),
         concepto = nombre,
         numeroCuota = null,
-        totalCuotas = null,
+        totalCuotas = totalCuotas?.takeIf { it > 1 },
         monto = monto.intValueExact(),
         fechaVencimiento = vencimiento,
         estado = estadoVisible

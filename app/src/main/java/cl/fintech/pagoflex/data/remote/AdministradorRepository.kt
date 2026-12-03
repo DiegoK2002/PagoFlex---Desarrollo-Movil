@@ -14,6 +14,14 @@ class AdministradorRepository(
         compromisosApi.anularCompromiso(idCompromiso)
     }
 
+
+    suspend fun restaurarCompromiso(
+        idCompromiso: Long
+    ): CompromisoRemoto {
+        return compromisosApi.restaurarCompromiso(idCompromiso)
+    }
+
+
     suspend fun listarCompromisos(): List<CompromisoRemoto> {
         return compromisosApi.listarTodos()
     }

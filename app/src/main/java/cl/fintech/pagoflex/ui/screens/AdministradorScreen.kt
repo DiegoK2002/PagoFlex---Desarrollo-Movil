@@ -313,27 +313,57 @@ fun AdministradorScreen(
         }
     }
 
+
     idCompromisoParaAnular?.let { id ->
+        val estaAnulado = compromisos.firstOrNull {
+            it.idCompromiso == id
+        }?.activo == false
+
         AlertDialog(
             onDismissRequest = {
                 if (!guardando) idCompromisoParaAnular = null
             },
-            title = { Text("Confirmar anulación") },
+            title = {
+                Text(
+                    if (estaAnulado) {
+                        "Confirmar restauración"
+                    } else {
+                        "Confirmar anulación"
+                    }
+                )
+            },
             text = {
                 Text(
-                    "¿Seguro que deseas anular este compromiso? " +
-                            "El compromiso quedará inactivo."
+                    if (estaAnulado) {
+                        "¿Seguro que deseas desanular este compromiso? " +
+                                "Volverá a estar activo y conservará su historial."
+                    } else {
+                        "¿Seguro que deseas anular este compromiso? " +
+                                "El compromiso quedará inactivo."
+                    }
                 )
             },
             confirmButton = {
                 TextButton(
                     onClick = {
                         idCompromisoParaAnular = null
-                        viewModel.anularCompromiso(id)
+
+                        if (estaAnulado) {
+                            viewModel.restaurarCompromiso(id)
+                        } else {
+                            viewModel.anularCompromiso(id)
+                        }
                     },
                     enabled = !guardando
                 ) {
-                    Text("Anular", color = MaterialTheme.colorScheme.error)
+                    Text(
+                        if (estaAnulado) "Desanular" else "Anular",
+                        color = if (estaAnulado) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.error
+                        }
+                    )
                 }
             },
             dismissButton = {
@@ -645,6 +675,7 @@ fun AdministradorScreen(
                     val esExito = mensaje == "Compromiso asignado correctamente." ||
                             mensaje == "Compromiso actualizado correctamente." ||
                             mensaje == "Compromiso anulado correctamente." ||
+                            mensaje == "Compromiso restaurado correctamente." ||
                             mensaje == "Usuario registrado correctamente." ||
                             mensaje == "Usuario actualizado correctamente." ||
                             mensaje == "Usuario desactivado correctamente." ||
@@ -683,6 +714,11 @@ fun AdministradorScreen(
                     label = "seccionAdministracion"
                 ) { seccionVisible ->
                     if (seccionVisible == "asignar") {
+
+                        var totalCuotas by rememberSaveable {
+                            mutableStateOf(1)
+                        }
+
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(24.dp),
@@ -791,6 +827,39 @@ fun AdministradorScreen(
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                     singleLine = true
                                 )
+
+
+                                if (idCompromisoEnEdicion == null) {
+                                    Column(
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = "Cantidad de cuotas: $totalCuotas",
+                                            style = MaterialTheme.typography.titleMedium
+                                        )
+
+                                        androidx.compose.material3.Slider(
+                                            value = totalCuotas.toFloat(),
+                                            onValueChange = {
+                                                totalCuotas = it.toInt().coerceIn(1, 12)
+                                                errorFormulario = null
+                                            },
+                                            valueRange = 1f..12f,
+                                            steps = 10,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+
+                                        Text(
+                                            text = if (totalCuotas == 1) {
+                                                "Pago único"
+                                            } else {
+                                                "$totalCuotas cuotas mensuales"
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
 
 
                                 var mostrarCalendario by rememberSaveable {
@@ -917,7 +986,8 @@ fun AdministradorScreen(
                                                         idEmpresa = empresaSeleccionada.idEmpresa,
                                                         nombre = nombre.trim(),
                                                         monto = monto,
-                                                        fechaVencimiento = fecha.toString()
+                                                        fechaVencimiento = fecha.toString(),
+                                                        totalCuotas = totalCuotas
                                                     )
                                                 }
                                             }
@@ -1018,16 +1088,25 @@ fun AdministradorScreen(
                                 if (idUsuarioConsulta == null) {
                                     Text("Selecciona un usuario para consultar sus compromisos.")
                                 } else {
-                                    Text("Compromisos activos: ${compromisosActivos.size}")
+
+                                    Text(
+                                        "Compromisos activos: ${compromisosActivos.size} | " +
+                                                "Anulados: ${compromisos.count { !it.activo }}"
+                                    )
+
 
                                     if (cargandoCompromisos) {
                                         CircularProgressIndicator()
                                         Text("Cargando compromisos...")
-                                    } else if (compromisosActivos.isEmpty()) {
+
+                                    } else if (compromisos.isEmpty()) {
+
                                         Text("Este usuario no tiene compromisos activos.")
                                     } else {
-                                        compromisosActivos
+
+                                        compromisos
                                             .sortedByDescending { it.idCompromiso }
+
                                             .forEach { compromiso ->
                                                 val usuario = usuarios.firstOrNull {
                                                     it.idUsuario == compromiso.idUsuario
@@ -1071,7 +1150,13 @@ fun AdministradorScreen(
                                                         )
                                                         Text("Vencimiento: ${compromiso.fechaVencimiento}")
                                                         Text(
-                                                            text = "Estado: ${compromiso.estado}",
+
+                                                            text = if (compromiso.activo) {
+                                                                "Estado: ${compromiso.estado}"
+                                                            } else {
+                                                                "Estado: ANULADO"
+                                                            },
+
                                                             style = MaterialTheme.typography.labelLarge,
                                                             color = MaterialTheme.colorScheme.secondary
                                                         )
@@ -1105,10 +1190,16 @@ fun AdministradorScreen(
                                                                 },
                                                                 enabled = !guardando
                                                             ) {
+
                                                                 Text(
-                                                                    "Anular",
-                                                                    color = MaterialTheme.colorScheme.error
+                                                                    if (compromiso.activo) "Anular" else "Desanular",
+                                                                    color = if (compromiso.activo) {
+                                                                        MaterialTheme.colorScheme.error
+                                                                    } else {
+                                                                        MaterialTheme.colorScheme.primary
+                                                                    }
                                                                 )
+
                                                             }
                                                         }
                                                     }

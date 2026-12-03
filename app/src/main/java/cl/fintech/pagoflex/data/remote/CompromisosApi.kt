@@ -8,6 +8,7 @@ import java.math.BigDecimal
 import retrofit2.http.PUT
 import retrofit2.http.DELETE
 
+
 data class CompromisoRemoto(
     val idCompromiso: Long,
     val idUsuario: Long,
@@ -16,16 +17,21 @@ data class CompromisoRemoto(
     val monto: BigDecimal,
     val fechaVencimiento: String,
     val estado: String,
-    val activo: Boolean
+    val activo: Boolean,
+    val totalCuotas: Int? = null
 )
+
+
 
 data class CrearCompromisoRequest(
     val idUsuario: Long,
     val idEmpresa: Long,
     val nombre: String,
     val monto: BigDecimal,
-    val fechaVencimiento: String
+    val fechaVencimiento: String,
+    val totalCuotas: Int = 1
 )
+
 
 interface CompromisosApi {
 
@@ -33,6 +39,13 @@ interface CompromisosApi {
     suspend fun anularCompromiso(
         @Path("id") idCompromiso: Long
     )
+
+
+    @PUT("api/v1/compromisos/{id}/restaurar")
+    suspend fun restaurarCompromiso(
+        @Path("id") idCompromiso: Long
+    ): CompromisoRemoto
+
 
     @PUT("api/v1/compromisos/{id}")
     suspend fun actualizarCompromiso(
