@@ -228,20 +228,10 @@ class RegistroViewModel(application: Application) : AndroidViewModel(application
                     )
                 )
 
-                _uiState.update {
-                    it.copy(
-                        registroExitoso = true,
-                        nombreRegistrado = usuario.nombres,
-                        errorGeneral = null,
-                        errorNombres = null,
-                        errorApellidos = null,
-                        errorRut = null,
-                        errorCorreo = null,
-                        errorComuna = null,
-                        errorContrasena = null,
-                        errorRepetir = null
-                    )
-                }
+                _uiState.value = RegistroUiState(
+                    registroExitoso = true,
+                    nombreRegistrado = usuario.nombres
+                )
 
             } catch (error: HttpException) {
 

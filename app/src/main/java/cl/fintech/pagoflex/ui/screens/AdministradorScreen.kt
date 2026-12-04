@@ -240,7 +240,7 @@ fun AdministradorScreen(
         }.take(20)
     }
 
-    fun limpiarFormulario() {
+    fun limpiarFormulario(borrarMensaje: Boolean = true) {
         idCompromisoEnEdicion = null
         totalCuotas = 1
         idUsuario = null
@@ -251,7 +251,10 @@ fun AdministradorScreen(
         busquedaUsuarioAsignar = ""
         busquedaEmpresaAsignar = ""
         errorFormulario = null
-        viewModel.limpiarMensaje()
+
+        if (borrarMensaje) {
+            viewModel.limpiarMensaje()
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -264,6 +267,10 @@ fun AdministradorScreen(
 
 
     LaunchedEffect(mensaje) {
+
+        if (mensaje == "Compromiso asignado correctamente.") {
+            limpiarFormulario(borrarMensaje = false)
+        }
 
         if (
             mensaje == "Agente creado correctamente." ||
