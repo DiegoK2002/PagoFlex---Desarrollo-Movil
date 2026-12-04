@@ -79,11 +79,13 @@ import java.util.Locale
 fun HistorialPagosScreen(
     pagos: List<PagoRemoto>,
     compromisos: List<Compromiso>,
+    indicadorCumplimiento: cl.fintech.pagoflex.util.IndicadorCumplimiento,
+    cargandoCumplimiento: Boolean,
     nombreEmpresa: (String) -> String,
     cargando: Boolean,
     error: String?,
     onActualizar: () -> Unit,
-    onVerComprobante: (String) -> Unit,
+    onVerComprobante: (String, Long) -> Unit,
     onVolver: () -> Unit
 ) {
     var empresaSeleccionada by rememberSaveable { mutableStateOf("") }
@@ -153,60 +155,10 @@ fun HistorialPagosScreen(
         coincideEmpresa && coincidePeriodo && coincideEstado && coincideMonto
     }
 
-    val inicioEvaluacion = hoy.minusMonths(12)
-
-    val pagosConfirmadosPorCompromiso = pagos.asSequence()
-        .filter { pago ->
-            pago.activo &&
-                    pago.estadoSincronizacion.equals("CONFIRMADO", ignoreCase = true)
-        }
-        .mapNotNull { pago ->
-            val fechaPago = runCatching { LocalDate.parse(pago.fechaPago) }.getOrNull()
-                ?: return@mapNotNull null
-            (pago.idUsuario to pago.idCompromiso) to fechaPago
-        }
-        .groupBy(
-            keySelector = { it.first },
-            valueTransform = { it.second }
-        )
-        .mapValues { (_, fechas) -> fechas.minOrNull() }
-
-    val compromisosEvaluables = compromisos.filter { compromiso ->
-        val idCompromiso = compromiso.folio.removePrefix("REM-").toLongOrNull()
-        val fechaPago = idCompromiso?.let {
-            pagosConfirmadosPorCompromiso[compromiso.idUsuario to it]
-        }
-        val vencimientoEnPeriodo =
-            compromiso.fechaVencimiento.isBefore(hoy) &&
-                    !compromiso.fechaVencimiento.isBefore(inicioEvaluacion)
-        val pagoEnPeriodo = fechaPago != null &&
-                !fechaPago.isBefore(inicioEvaluacion) &&
-                !fechaPago.isAfter(hoy)
-
-        compromiso.estado != EstadoCompromiso.ANULADO &&
-                compromiso.estado != EstadoCompromiso.EN_REVISION &&
-                (vencimientoEnPeriodo || pagoEnPeriodo)
-    }
-
-    val pagosATiempo = compromisosEvaluables.count { compromiso ->
-        val idCompromiso = compromiso.folio.removePrefix("REM-").toLongOrNull()
-        val fechaPago = idCompromiso?.let {
-            pagosConfirmadosPorCompromiso[compromiso.idUsuario to it]
-        }
-        fechaPago != null && !fechaPago.isAfter(compromiso.fechaVencimiento)
-    }
-    val porcentajeCumplimiento = if (compromisosEvaluables.isEmpty()) {
-        null
-    } else {
-        pagosATiempo * 100.0 / compromisosEvaluables.size
-    }
-    val categoriaCumplimiento = when {
-        porcentajeCumplimiento == null -> null
-        compromisosEvaluables.size < 3 -> "Resultado provisional"
-        porcentajeCumplimiento >= 95.0 -> "Ejemplar"
-        porcentajeCumplimiento >= 80.0 -> "Al día"
-        else -> "En camino"
-    }
+    val porcentajeCumplimiento = indicadorCumplimiento.porcentaje
+    val categoriaCumplimiento = indicadorCumplimiento.categoria
+    val pagosATiempo = indicadorCumplimiento.pagadosATiempo
+    val cantidadEvaluada = indicadorCumplimiento.evaluados
 
     val numeroFormato = NumberFormat.getNumberInstance(Locale.forLanguageTag("es-CL")).apply {
         minimumFractionDigits = 0
@@ -346,9 +298,13 @@ fun HistorialPagosScreen(
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
-                            if (porcentajeCumplimiento == null) {
+                            if (cargandoCumplimiento || cargando) {
+                                Text("Calculando cumplimiento…")
+                            } else if (!indicadorCumplimiento.datosDisponibles || error != null) {
+                                Text("No se pudo calcular el cumplimiento. Actualiza para reintentar.")
+                            } else if (porcentajeCumplimiento == null) {
                                 Text(
-                                    "Todavía no hay compromisos evaluables en este período.",
+                                    "Todavía no hay pagos ni vencimientos evaluables en este período.",
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             } else {
@@ -369,13 +325,13 @@ fun HistorialPagosScreen(
                                     )
                                 }
                                 Text(
-                                    "$pagosATiempo de ${compromisosEvaluables.size} compromisos pagados a tiempo",
+                                    "$pagosATiempo de $cantidadEvaluada pagos únicos o cuotas a tiempo",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                if (compromisosEvaluables.size < 3) {
+                                if (cantidadEvaluada < 3) {
                                     Text(
-                                        "Porcentaje provisional: se necesitan al menos 3 compromisos evaluables para una clasificación definitiva.",
+                                        "Porcentaje provisional: se necesitan al menos 3 pagos únicos o cuotas evaluables para una clasificación definitiva.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -684,7 +640,7 @@ fun HistorialPagosScreen(
                                 BotonSecundario(
                                     texto = "Ver comprobante",
                                     onClick = {
-                                        onVerComprobante("REM-${pago.idCompromiso}")
+                                        onVerComprobante("REM-${pago.idCompromiso}", pago.idPago)
                                     },
                                     modifier = Modifier.fillMaxWidth()
                                 )

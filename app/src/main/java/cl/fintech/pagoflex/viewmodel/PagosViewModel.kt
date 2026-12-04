@@ -105,10 +105,16 @@ class PagosViewModel : ViewModel() {
         }
     }
 
-    fun cargarComprobante(idUsuario: Long, idCompromiso: Long) {
+    fun cargarComprobante(
+        idUsuario: Long,
+        idCompromiso: Long,
+        idPago: Long? = null
+    ) {
         if (
+            idPago != null &&
             _comprobante.value?.idUsuario == idUsuario &&
-            _comprobante.value?.idCompromiso == idCompromiso
+            _comprobante.value?.idCompromiso == idCompromiso &&
+            _comprobante.value?.idPago == idPago
         ) return
 
         trabajoComprobante?.cancel()
@@ -118,7 +124,7 @@ class PagosViewModel : ViewModel() {
 
         trabajoComprobante = viewModelScope.launch {
             try {
-                val resultado = repositorio.buscarComprobante(idUsuario, idCompromiso)
+                val resultado = repositorio.buscarComprobante(idUsuario, idCompromiso, idPago)
                 _comprobante.value = resultado
                 if (resultado == null) {
                     _errorComprobante.value = "No se encontró el pago de este compromiso."

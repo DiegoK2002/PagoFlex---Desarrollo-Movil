@@ -21,6 +21,11 @@ class CompromisosRepository(
             }
     }
 
+    suspend fun listarCuotasPorUsuario(idUsuario: Long): List<CuotaRemota> {
+        require(idUsuario > 0L)
+        return api.listarCuotasPorUsuario(idUsuario)
+    }
+
     suspend fun consultarCuota(
         idCompromiso: Long,
         numeroCuota: Int

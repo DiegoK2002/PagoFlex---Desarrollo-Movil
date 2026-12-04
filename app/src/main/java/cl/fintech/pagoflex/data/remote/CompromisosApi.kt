@@ -53,6 +53,11 @@ data class CuotaRemota(
 
 interface CompromisosApi {
 
+    @GET("api/v1/compromisos/usuario/{idUsuario}/cuotas")
+    suspend fun listarCuotasPorUsuario(
+        @Path("idUsuario") idUsuario: Long
+    ): List<CuotaRemota>
+
 
     @GET("api/v1/compromisos/{id}/cuotas/{numeroCuota}")
     suspend fun consultarCuota(

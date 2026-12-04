@@ -63,6 +63,8 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun ReconocimientosScreen(
     reconocimientos: List<Reconocimiento>,
+    cargandoCumplimiento: Boolean,
+    datosDisponibles: Boolean,
     onVolver: () -> Unit
 ) {
     val formatoFecha = DateTimeFormatter.ofPattern("dd-MM-yyyy")
@@ -242,7 +244,11 @@ fun ReconocimientosScreen(
                                 shape = RoundedCornerShape(24.dp)
                             ) {
                                 Text(
-                                    "Todavía no hay reconocimientos para mostrar. Actualiza tus compromisos e inténtalo nuevamente.",
+                                    when {
+                                        cargandoCumplimiento -> "Calculando reconocimientos…"
+                                        !datosDisponibles -> "No se pudieron calcular los reconocimientos. Actualiza tus compromisos e inténtalo nuevamente."
+                                        else -> "Todavía no hay reconocimientos para mostrar."
+                                    },
                                     modifier = Modifier.padding(20.dp),
                                     style = MaterialTheme.typography.bodyMedium
                                 )

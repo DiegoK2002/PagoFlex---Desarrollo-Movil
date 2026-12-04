@@ -28,7 +28,8 @@ class PagosRepository(
 
     suspend fun buscarComprobante(
         idUsuario: Long,
-        idCompromiso: Long
+        idCompromiso: Long,
+        idPago: Long? = null
     ): PagoRemoto? {
         require(idUsuario > 0L)
         require(idCompromiso > 0L)
@@ -37,7 +38,8 @@ class PagosRepository(
             .filter {
                 it.activo &&
                 it.idUsuario == idUsuario &&
-                it.idCompromiso == idCompromiso
+                it.idCompromiso == idCompromiso &&
+                (idPago == null || it.idPago == idPago)
             }
             .maxByOrNull { it.idPago }
     }

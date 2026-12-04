@@ -49,6 +49,7 @@ import java.util.Locale
 @Composable
 fun ComprobanteScreen(
     pago: PagoRemoto,
+    totalCuotas: Int? = null,
     folio: String,
     concepto: String,
     nombreEmpresa: String,
@@ -193,6 +194,18 @@ fun ComprobanteScreen(
                         DatoRecibo("Fecha de pago", fecha)
                         DatoRecibo("Empresa", nombreEmpresa)
                         DatoRecibo("Concepto", concepto)
+
+                        pago.numeroCuota?.let { numero ->
+                            val etiqueta = if (
+                                totalCuotas != null && totalCuotas > 1
+                            ) {
+                                "$numero de $totalCuotas"
+                            } else {
+                                "$numero"
+                            }
+
+                            DatoRecibo("Cuota", etiqueta)
+                        }
                         DatoRecibo("Medio de pago", pago.metodoPago)
                         DatoRecibo("Canal", "PagoFlex")
 

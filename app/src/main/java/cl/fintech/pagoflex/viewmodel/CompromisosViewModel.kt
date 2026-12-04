@@ -7,6 +7,8 @@ import cl.fintech.pagoflex.data.remote.ApiClient
 import cl.fintech.pagoflex.data.remote.CompromisosRepository
 import cl.fintech.pagoflex.data.remote.CuotaRemota
 import cl.fintech.pagoflex.data.remote.PagosRepository
+import cl.fintech.pagoflex.data.remote.PagoRemoto
+import cl.fintech.pagoflex.util.ObligacionCumplimiento
 import cl.fintech.pagoflex.data.remote.aCompromiso
 import cl.fintech.pagoflex.model.Compromiso
 import cl.fintech.pagoflex.model.EstadoCompromiso
@@ -88,7 +90,7 @@ class CompromisosViewModel(
         _pagos.asStateFlow()
 
     private val _indicadorCumplimiento =
-        MutableStateFlow(IndicadorCumplimiento(0, 0))
+        MutableStateFlow(IndicadorCumplimiento(0, 0, false))
 
     val indicadorCumplimiento: StateFlow<IndicadorCumplimiento> =
         _indicadorCumplimiento.asStateFlow()
@@ -124,7 +126,7 @@ class CompromisosViewModel(
         _cuotasPendientes.value = emptyMap()
         _pagos.value = emptyList()
         _indicadorCumplimiento.value =
-            IndicadorCumplimiento(0, 0)
+            IndicadorCumplimiento(0, 0, false)
         _reconocimientos.value = emptyList()
         _resumenCompromisos.value = ResumenCompromisos(
             totalPorPagarMes = java.math.BigDecimal.ZERO,
@@ -158,38 +160,10 @@ class CompromisosViewModel(
                     .map { it.aCompromiso() }
 
                 val pagosConfirmados = try {
-                    val compromisosPorId = resultado.associateBy {
-                        it.folio.removePrefix("REM-").toLongOrNull()
-                    }
-
                     pagosRepositorio.listarPorUsuario(usuarioSolicitado)
                         .filter {
-                            it.estadoSincronizacion.equals(
-                                "CONFIRMADO",
-                                ignoreCase = true
-                            )
-                        }
-                        .mapNotNull { pagoRemoto ->
-                            val compromiso = compromisosPorId[pagoRemoto.idCompromiso]
-                                ?: return@mapNotNull null
-                            val fechaPago = runCatching {
-                                LocalDate.parse(pagoRemoto.fechaPago)
-                            }.getOrNull() ?: return@mapNotNull null
-
-                            Pago(
-                                numeroComprobante = pagoRemoto.referenciaComprobante
-                                    ?.takeIf { it.isNotBlank() }
-                                    ?: "Pago ${pagoRemoto.idPago}",
-                                folioCompromiso = compromiso.folio,
-                                idUsuario = pagoRemoto.idUsuario,
-                                codigoEmpresa = compromiso.codigoEmpresa,
-                                concepto = compromiso.concepto,
-                                fechaHora = fechaPago.atStartOfDay(),
-                                montoPagado = pagoRemoto.monto.toInt(),
-                                canal = pagoRemoto.metodoPago,
-                                aTiempo = !fechaPago.isAfter(compromiso.fechaVencimiento),
-                                medioPago = pagoRemoto.metodoPago
-                            )
+                            it.activo && it.idUsuario == usuarioSolicitado &&
+                                it.estadoSincronizacion.equals("CONFIRMADO", ignoreCase = true)
                         }
                 } catch (error: CancellationException) {
                     throw error
@@ -212,118 +186,95 @@ class CompromisosViewModel(
                 }
 
                 nombresEmpresas = empresas
-                _compromisos.value = resultado
 
-                val cuotasDelMes =
-                    mutableMapOf<String, java.math.BigDecimal>()
 
+                val cuotasDelMes = mutableMapOf<String, java.math.BigDecimal>()
                 val mesActual = java.time.YearMonth.from(hoy)
+                val planes = resultado.filter {
+                    (it.totalCuotas ?: 1) > 1 &&
+                        it.estado != EstadoCompromiso.ANULADO &&
+                        it.estado != EstadoCompromiso.EN_REVISION
+                }
+                // Una consulta por usuario y recarga; no por cuota.
+                val cuotasPorCompromiso = try {
+                    if (planes.isEmpty()) {
+                        emptyMap<Long, List<CuotaRemota>>()
+                    } else {
+                        repositorio.listarCuotasPorUsuario(usuarioSolicitado)
+                            .groupBy { it.idCompromiso }
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    emptyMap<Long, List<CuotaRemota>>()
+                }
+                if (idUsuario != usuarioSolicitado) return@launch
 
+                val cuotasValidadas = mutableMapOf<Long, List<CuotaRemota>>()
+                val siguientes = mutableMapOf<String, CuotaRemota>()
                 var datosCuotasIncompletos = false
 
-                kotlinx.coroutines.coroutineScope {
-                    resultado.filter {
-                        (it.totalCuotas ?: 1) > 1 &&
-                            (it.estado == EstadoCompromiso.PENDIENTE ||
-                             it.estado == EstadoCompromiso.VENCIDO)
-                    }.forEach { compromiso ->
-                        launch {
-                            try {
-                                val id = compromiso.folio
-                                    .removePrefix("REM-")
-                                    .toLong()
-
-                                val totalCuotas =
-                                    compromiso.totalCuotas ?: 1
-
-                                val cuota = repositorio
-                                    .consultarSiguienteCuotaPendiente(
-                                        idCompromiso = id,
-                                        totalCuotas = totalCuotas
-                                    )
-
-                                if (idUsuario != usuarioSolicitado) {
-                                    return@launch
+                for (compromiso in planes) {
+                    val activo = compromiso.estado == EstadoCompromiso.PENDIENTE ||
+                        compromiso.estado == EstadoCompromiso.VENCIDO
+                    try {
+                        val id = compromiso.folio.removePrefix("REM-").toLong()
+                        val total = compromiso.totalCuotas ?: 1
+                        val cuotas = cuotasPorCompromiso[id].orEmpty().sortedBy { it.numeroCuota }
+                        require(cuotas.map { it.numeroCuota } == (1..total).toList())
+                        require(cuotas.all {
+                            it.monto.signum() > 0 && it.fechaVencimientoLocal() != null &&
+                                it.estado.uppercase() in setOf("PAGADO", "PENDIENTE")
+                        })
+                        val pendientes = cuotas.filter { it.estado.equals("PENDIENTE", true) }
+                        if (activo) {
+                            val siguiente = requireNotNull(pendientes.firstOrNull())
+                            siguientes[compromiso.folio] = siguiente
+                            cuotasDelMes[compromiso.folio] = pendientes
+                                .filter {
+                                    java.time.YearMonth.from(requireNotNull(it.fechaVencimientoLocal())) == mesActual
                                 }
-
-                                requireNotNull(cuota)
-                                require(cuota.idCompromiso == id)
-                                require(cuota.numeroCuota in 1..totalCuotas)
-                                require(cuota.monto.signum() > 0)
-
-                                val fecha = requireNotNull(
-                                    cuota.fechaVencimientoLocal()
-                                )
-
-                                _cuotasPendientes.value =
-                                    _cuotasPendientes.value +
-                                        (compromiso.folio to cuota)
-
-                                val mesCuota =
-                                    java.time.YearMonth.from(fecha)
-
-                                if (mesCuota == mesActual) {
-
-                                    cuotasDelMes[compromiso.folio] =
-                                        cuota.monto
-
-                                } else if (mesCuota.isBefore(mesActual)) {
-
-                                    val diferencia =
-                                        java.time.temporal.ChronoUnit.MONTHS
-                                            .between(mesCuota, mesActual)
-
-                                    val numeroMes =
-                                        cuota.numeroCuota.toLong() + diferencia
-
-                                    if (numeroMes in 1L..totalCuotas.toLong()) {
-
-                                        val cuotaMes =
-                                            repositorio.consultarCuota(
-                                                id,
-                                                numeroMes.toInt()
-                                            )
-
-                                        require(cuotaMes.idCompromiso == id)
-                                        require(cuotaMes.numeroCuota == numeroMes.toInt())
-
-                                        val fechaMes = requireNotNull(
-                                            cuotaMes.fechaVencimientoLocal()
-                                        )
-
-                                        require(
-                                            java.time.YearMonth.from(fechaMes) ==
-                                                mesActual
-                                        )
-
-                                        when (cuotaMes.estado.uppercase()) {
-                                            "PENDIENTE" -> {
-                                                require(cuotaMes.monto.signum() > 0)
-                                                cuotasDelMes[compromiso.folio] =
-                                                    cuotaMes.monto
-                                            }
-                                            "PAGADO" -> Unit
-                                            else -> error("Estado de cuota desconocido")
-                                        }
-                                    }
-                                }
-
-                            } catch (error: CancellationException) {
-                                throw error
-                            } catch (error: Exception) {
-                                datosCuotasIncompletos = true
-                            }
+                                .fold(java.math.BigDecimal.ZERO) { suma, cuota -> suma.add(cuota.monto) }
                         }
+                        if (compromiso.estado == EstadoCompromiso.PAGADO) {
+                            require(pendientes.isEmpty())
+                        }
+                        cuotasValidadas[id] = cuotas
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        if (activo) datosCuotasIncompletos = true
                     }
                 }
+                _cuotasPendientes.value = siguientes.toMap()
 
+                _compromisos.value = resultado.map { compromiso ->
 
-                if (pagosConfirmados != null) {
-                    _pagos.value = pagosConfirmados
-                    _reconocimientos.value =
-                        calcularReconocimientosPorPagos(pagosConfirmados)
-                    _indicadorCumplimiento.value =
-                        calcularIndicadorCumplimiento(resultado, pagosConfirmados, hoy)
+                    val esPlanActivo =
+                        (compromiso.totalCuotas ?: 1) > 1 &&
+                            (
+                                compromiso.estado == EstadoCompromiso.PENDIENTE ||
+                                compromiso.estado == EstadoCompromiso.VENCIDO
+                            )
+
+                    if (esPlanActivo) {
+                        val fechaCuota = siguientes[compromiso.folio]
+                            ?.fechaVencimientoLocal()
+
+                        if (fechaCuota != null) {
+                            compromiso.copy(
+                                estado = if (fechaCuota.isBefore(hoy)) {
+                                    EstadoCompromiso.VENCIDO
+                                } else {
+                                    EstadoCompromiso.PENDIENTE
+                                }
+                            )
+                        } else {
+                            compromiso
+                        }
+                    } else {
+                        compromiso
+                    }
                 }
 
                 _resumenCompromisos.value =
@@ -335,6 +286,41 @@ class CompromisosViewModel(
                         cuotasDelMes = cuotasDelMes,
                         datosCuotasIncompletos = datosCuotasIncompletos
                     )
+
+                if (pagosConfirmados != null) {
+                    try {
+                        val obligaciones = obtenerObligacionesCumplimiento(
+                            resultado, pagosConfirmados, cuotasValidadas
+                        )
+                        if (idUsuario != usuarioSolicitado) return@launch
+                        _pagos.value = obligaciones.mapNotNull { obligacion ->
+                            val remoto = obligacion.pago ?: return@mapNotNull null
+                            val compromiso = obligacion.compromiso
+                            Pago(
+                                numeroComprobante = remoto.referenciaComprobante
+                                    ?.takeIf { it.isNotBlank() } ?: "Pago ${remoto.idPago}",
+                                folioCompromiso = compromiso.folio,
+                                idUsuario = remoto.idUsuario,
+                                codigoEmpresa = compromiso.codigoEmpresa,
+                                concepto = compromiso.concepto,
+                                fechaHora = requireNotNull(obligacion.fechaPago).atStartOfDay(),
+                                montoPagado = remoto.monto.toInt(),
+                                canal = remoto.metodoPago,
+                                aTiempo = obligacion.aTiempo,
+                                medioPago = remoto.metodoPago
+                            )
+                        }
+                        _reconocimientos.value = calcularReconocimientosPorPagos(obligaciones, hoy)
+                        _indicadorCumplimiento.value = calcularIndicadorCumplimiento(obligaciones, hoy)
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        // No presentar porcentajes parciales si faltan datos.
+                        _pagos.value = emptyList()
+                        _reconocimientos.value = emptyList()
+                        _indicadorCumplimiento.value = IndicadorCumplimiento(0, 0, false)
+                    }
+                }
 
             } catch (error: CancellationException) {
                 throw error
@@ -354,6 +340,50 @@ class CompromisosViewModel(
         }
     }
 
+    private fun obtenerObligacionesCumplimiento(
+        compromisos: List<Compromiso>,
+        pagos: List<PagoRemoto>,
+        cuotasPorCompromiso: Map<Long, List<CuotaRemota>>
+    ): List<ObligacionCumplimiento> {
+        val pagosPorCompromiso = pagos.groupBy { it.idCompromiso }
+        val obligaciones = mutableListOf<ObligacionCumplimiento>()
+        for (compromiso in compromisos) {
+            if (compromiso.estado == EstadoCompromiso.ANULADO ||
+                compromiso.estado == EstadoCompromiso.EN_REVISION) continue
+            val id = compromiso.folio.removePrefix("REM-").toLong()
+            val total = compromiso.totalCuotas ?: 1
+            val candidatos = pagosPorCompromiso[id].orEmpty()
+                .filter { it.idUsuario == compromiso.idUsuario }
+            if (total <= 1) {
+                val pago = candidatos.filter { it.numeroCuota == null || it.numeroCuota == 1 }
+                    .minWithOrNull(compareBy<PagoRemoto> { LocalDate.parse(it.fechaPago) }
+                        .thenBy { it.idPago })
+                require(compromiso.estado != EstadoCompromiso.PAGADO || pago != null)
+                obligaciones.add(ObligacionCumplimiento(
+                    compromiso, null, compromiso.fechaVencimiento, pago
+                ))
+            } else {
+                for (numero in 1..total) {
+                    val cuota = requireNotNull(cuotasPorCompromiso[id]?.getOrNull(numero - 1))
+                    require(cuota.idCompromiso == id && cuota.numeroCuota == numero)
+                    val vencimiento = requireNotNull(cuota.fechaVencimientoLocal())
+                    val pago = when (cuota.estado.uppercase()) {
+                        "PAGADO" -> requireNotNull(candidatos.singleOrNull {
+                            it.numeroCuota == numero && it.idPago == cuota.idPagoConfirmado
+                        })
+                        "PENDIENTE" -> {
+                            require(candidatos.none { it.numeroCuota == numero })
+                            null
+                        }
+                        else -> error("Estado de cuota desconocido")
+                    }
+                    obligaciones.add(ObligacionCumplimiento(compromiso, numero, vencimiento, pago))
+                }
+            }
+        }
+        return obligaciones
+    }
+
     fun actualizar() {
         if (idUsuario > 0L) {
             recargar()
@@ -363,8 +393,21 @@ class CompromisosViewModel(
     fun nombreEmpresa(codigo: String): String =
         nombresEmpresas[codigo] ?: "Empresa $codigo"
 
-    fun diasDeAtraso(compromiso: Compromiso): Int =
-        calcularDiasDeAtraso(compromiso, hoy)
+    fun diasDeAtraso(compromiso: Compromiso): Int {
+        if ((compromiso.totalCuotas ?: 1) > 1) {
+
+            val fechaCuota = _cuotasPendientes.value[compromiso.folio]
+                ?.fechaVencimientoLocal()
+                ?: return 0
+
+            return calcularDiasDeAtraso(
+                compromiso.copy(fechaVencimiento = fechaCuota),
+                hoy
+            )
+        }
+
+        return calcularDiasDeAtraso(compromiso, hoy)
+    }
 
     fun recargoDe(compromiso: Compromiso): Int = 0
 

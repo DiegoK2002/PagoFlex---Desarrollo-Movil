@@ -232,17 +232,23 @@ fun AppNavegacion() {
 
                 LaunchedEffect(usuario.id) {
                     pagosViewModel.cargar(usuario.id)
+                    compromisosViewModel.actualizar()
                 }
 
                 HistorialPagosScreen(
                     pagos = pagosRemotos,
                     compromisos = compromisos,
+                    indicadorCumplimiento = indicadorCumplimiento,
+                    cargandoCumplimiento = cargandoCompromisos,
                     nombreEmpresa = compromisosViewModel::nombreEmpresa,
                     cargando = cargandoPagos,
                     error = errorPagos,
-                    onActualizar = pagosViewModel::actualizar,
-                    onVerComprobante = { folio ->
-                        navController.navigate(Ruta.Comprobante.crear(folio))
+                    onActualizar = {
+                        pagosViewModel.actualizar()
+                        compromisosViewModel.actualizar()
+                    },
+                    onVerComprobante = { folio, idPago ->
+                        navController.navigate(Ruta.Comprobante.crear(folio, idPago))
                     },
                     onVolver = {
                         volverSiCorresponde(Ruta.HistorialPagos.ruta)
@@ -257,6 +263,8 @@ fun AppNavegacion() {
             if (usuario != null && usuario.rol == Rol.USUARIO_FINAL) {
                 ReconocimientosScreen(
                     reconocimientos = reconocimientos,
+                    cargandoCumplimiento = cargandoCompromisos,
+                    datosDisponibles = indicadorCumplimiento.datosDisponibles,
                     onVolver = { volverSiCorresponde(Ruta.Reconocimientos.ruta) }
                 )
             }
@@ -527,7 +535,7 @@ fun AppNavegacion() {
                                         navController.currentBackStackEntry
                                             ?.arguments?.getString("folio") == folio
                                     ) {
-                                        navController.navigate(Ruta.Comprobante.crear(folio)) {
+                                        navController.navigate(Ruta.Comprobante.crear(folio, it.idPago)) {
                                             popUpTo(Ruta.Detalle.ruta) { inclusive = true }
                                         }
                                     }
@@ -570,7 +578,10 @@ fun AppNavegacion() {
 
         composable(
             route = Ruta.Comprobante.ruta,
-            arguments = listOf(navArgument("folio") { type = NavType.StringType })
+            arguments = listOf(
+                navArgument("folio") { type = NavType.StringType },
+                navArgument("idPago") { type = NavType.LongType }
+            )
         ) { entrada ->
             val folio = entrada.arguments?.getString("folio") ?: ""
 
@@ -580,20 +591,38 @@ fun AppNavegacion() {
             val cargando by pagosViewModel.cargandoComprobante.collectAsStateWithLifecycle()
             val error by pagosViewModel.errorComprobante.collectAsStateWithLifecycle()
 
-            LaunchedEffect(folio, usuario?.id) {
+            val idPago = entrada.arguments
+                ?.getLong("idPago")
+                ?.takeIf { it > 0L }
+
+            var solicitudIniciada by remember(folio, idPago, usuario?.id) {
+                mutableStateOf(false)
+            }
+
+            LaunchedEffect(folio, idPago, usuario?.id) {
                 if (usuario != null && idCompromiso != null) {
-                    pagosViewModel.cargarComprobante(usuario.id, idCompromiso)
+                    pagosViewModel.cargarComprobante(
+                        usuario.id,
+                        idCompromiso,
+                        idPago
+                    )
+                    solicitudIniciada = true
                 }
             }
 
             val comprobanteActual = pago?.takeIf {
-                it.idUsuario == usuario?.id && it.idCompromiso == idCompromiso
+                solicitudIniciada &&
+                    !cargando &&
+                    it.idUsuario == usuario?.id &&
+                    it.idCompromiso == idCompromiso &&
+                    (idPago == null || it.idPago == idPago)
             }
 
             if (usuario != null && comprobanteActual != null) {
                 val compromiso = compromisos.firstOrNull { it.folio == folio }
                 ComprobanteScreen(
                     pago = comprobanteActual,
+                    totalCuotas = compromiso?.totalCuotas,
                     folio = folio,
                     concepto = compromiso?.concepto ?: "Compromiso #$idCompromiso",
                     nombreEmpresa = compromiso?.let {

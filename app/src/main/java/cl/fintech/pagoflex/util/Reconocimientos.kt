@@ -17,15 +17,14 @@ data class Reconocimiento(
 }
 
 fun calcularReconocimientosPorPagos(
-    pagos: List<Pago>
+    obligaciones: List<ObligacionCumplimiento>,
+    hoy: LocalDate = LocalDate.now()
 ): List<Reconocimiento> {
-    val pagosATiempo = pagos
+    val pagosATiempo = obligaciones
         .filter { it.aTiempo }
-        .distinctBy { it.folioCompromiso }
-        .sortedWith(
-            compareBy<Pago> { it.fechaHora }
-                .thenBy { it.numeroComprobante }
-        )
+        .mapNotNull { it.fechaPago }
+        .filter { !it.isAfter(hoy) }
+        .sorted()
 
     val metas = listOf(
         Triple(
@@ -46,19 +45,19 @@ fun calcularReconocimientosPorPagos(
         Triple(
             10,
             "Diez pagos a tiempo",
-            "Alcanzaste diez compromisos pagados dentro del plazo."
+            "Alcanzaste diez pagos dentro del plazo."
         ),
         Triple(
             20,
             "Veinte pagos a tiempo",
-            "Alcanzaste veinte compromisos pagados dentro del plazo."
+            "Alcanzaste veinte pagos dentro del plazo."
         )
     )
 
     val mesesPagados = pagosATiempo.groupBy {
-        YearMonth.from(it.fechaHora)
+        YearMonth.from(it)
     }.mapValues { (_, pagosDelMes) ->
-        pagosDelMes.minOf { it.fechaHora.toLocalDate() }
+        pagosDelMes.minOrNull()!!
     }
 
     var racha = 0
@@ -75,7 +74,7 @@ fun calcularReconocimientosPorPagos(
         mesAnterior = mes
     }
 
-    val mesActual = YearMonth.now()
+    val mesActual = YearMonth.from(hoy)
     val rachaVigente = if (
         mesAnterior == mesActual || mesAnterior == mesActual.minusMonths(1)
     ) {
@@ -89,9 +88,7 @@ fun calcularReconocimientosPorPagos(
             titulo = titulo,
             descripcion = descripcion,
             fechaObtenida = pagosATiempo
-                .getOrNull(cantidad - 1)
-                ?.fechaHora
-                ?.toLocalDate(),
+                .getOrNull(cantidad - 1),
             faltantes = (cantidad - pagosATiempo.size)
                 .coerceAtLeast(0),
             meta = cantidad
@@ -134,5 +131,5 @@ fun cumpleMetaEjemplar(
     indicador: IndicadorCumplimiento
 ): Boolean {
     val porcentaje = indicador.porcentaje
-    return porcentaje != null && porcentaje >= 95.0
+    return indicador.evaluados >= 3 && porcentaje != null && porcentaje >= 95.0
 }

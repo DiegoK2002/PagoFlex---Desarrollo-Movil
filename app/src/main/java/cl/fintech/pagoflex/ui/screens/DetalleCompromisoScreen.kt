@@ -129,8 +129,8 @@ fun DetalleCompromisoScreen(
         diasHastaVencimiento == null -> "Fecha de vencimiento de la cuota no disponible."
         diasHastaVencimiento < 0 -> {
             val dias = -diasHastaVencimiento
-            if (dias == 1L) "El plazo venció hace 1 día. Revisa el recargo antes de registrar el pago."
-            else "El plazo venció hace $dias días. Revisa el recargo antes de registrar el pago."
+            if (dias == 1L) "El plazo venció hace 1 día. Puedes registrar el pago."
+            else "El plazo venció hace $dias días. Puedes registrar el pago."
         }
         diasHastaVencimiento == 0L -> "Vence hoy. Puedes registrar el pago ahora."
         diasHastaVencimiento == 1L -> "Vence mañana. Puedes pagarlo hoy o agendar un recordatorio."

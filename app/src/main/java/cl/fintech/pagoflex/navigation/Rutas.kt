@@ -21,7 +21,8 @@ sealed class Ruta(val ruta: String) {
         fun crear(folio: String) = "detalle/$folio"
     }
 
-    data object Comprobante : Ruta("comprobante/{folio}") {
-        fun crear(folio: String) = "comprobante/$folio"
+    data object Comprobante : Ruta("comprobante/{folio}/{idPago}") {
+        fun crear(folio: String, idPago: Long? = null) =
+            "comprobante/$folio/${idPago ?: -1L}"
     }
 }
