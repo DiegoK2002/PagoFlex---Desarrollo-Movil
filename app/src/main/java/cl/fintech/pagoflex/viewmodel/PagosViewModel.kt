@@ -137,12 +137,15 @@ class PagosViewModel : ViewModel() {
         _errorRegistro.value = null
     }
 
+
     fun registrarPago(
         idUsuario: Long,
         idCompromiso: Long,
         monto: BigDecimal,
+        numeroCuota: Int? = null,
         onRegistrado: (PagoRemoto) -> Unit
     ) {
+
         if (_registrando.value) return
 
         if (idUsuario <= 0L || idCompromiso <= 0L || monto <= BigDecimal.ZERO) {
@@ -155,12 +158,15 @@ class PagosViewModel : ViewModel() {
 
         trabajoRegistro = viewModelScope.launch {
             try {
+
                 val pago = repositorio.registrarPago(
                     idUsuario = idUsuario,
                     idCompromiso = idCompromiso,
                     monto = monto,
-                    metodoPago = "TRANSFERENCIA"
+                    metodoPago = "TRANSFERENCIA",
+                    numeroCuota = numeroCuota
                 )
+
 
                 if (
                     !pago.activo ||

@@ -15,8 +15,10 @@ data class PagoRemoto(
     val metodoPago: String,
     val referenciaComprobante: String?,
     val estadoSincronizacion: String?,
-    val activo: Boolean
+    val activo: Boolean,
+    val numeroCuota: Int? = null
 )
+
 
 data class RegistrarPagoRequest(
     val idUsuario: Long,
@@ -24,8 +26,10 @@ data class RegistrarPagoRequest(
     val monto: BigDecimal,
     val fechaPago: String,
     val metodoPago: String,
-    val referenciaComprobante: String? = null
+    val referenciaComprobante: String? = null,
+    val numeroCuota: Int? = null
 )
+
 
 interface PagosApi {
 

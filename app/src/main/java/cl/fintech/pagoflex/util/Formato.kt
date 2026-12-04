@@ -27,3 +27,19 @@ fun ocultarRut(rut: String): String {
     val primero = numero.dropLast(6)
     return "$primero.***.***-$digito"
 }
+
+fun formatearPesos(monto: java.math.BigDecimal): String {
+    val numero = monto.abs().stripTrailingZeros().toPlainString()
+    val entero = numero.substringBefore('.')
+    val decimales = numero.substringAfter('.', "")
+
+    val miles = entero.reversed()
+        .chunked(3)
+        .joinToString(".")
+        .reversed()
+
+    val signo = if (monto.signum() < 0) "-" else ""
+
+    return "\$ $signo$miles" +
+        if (decimales.isEmpty()) "" else ",$decimales"
+}

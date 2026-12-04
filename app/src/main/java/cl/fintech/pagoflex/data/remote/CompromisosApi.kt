@@ -33,7 +33,33 @@ data class CrearCompromisoRequest(
 )
 
 
+data class CuotaRemota(
+    val idCompromiso: Long,
+    val numeroCuota: Int,
+    val monto: BigDecimal,
+    val estado: String,
+    val idPagoConfirmado: Long? = null,
+    val fechaVencimiento: String? = null
+) {
+    fun fechaVencimientoLocal(): java.time.LocalDate? {
+        return fechaVencimiento?.let {
+            runCatching {
+                java.time.LocalDate.parse(it)
+            }.getOrNull()
+        }
+    }
+}
+
+
 interface CompromisosApi {
+
+
+    @GET("api/v1/compromisos/{id}/cuotas/{numeroCuota}")
+    suspend fun consultarCuota(
+        @Path("id") idCompromiso: Long,
+        @Path("numeroCuota") numeroCuota: Int
+    ): CuotaRemota
+
 
     @DELETE("api/v1/compromisos/{id}")
     suspend fun anularCompromiso(

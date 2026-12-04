@@ -42,12 +42,15 @@ class PagosRepository(
             .maxByOrNull { it.idPago }
     }
 
+
     suspend fun registrarPago(
         idUsuario: Long,
         idCompromiso: Long,
         monto: BigDecimal,
-        metodoPago: String
+        metodoPago: String,
+        numeroCuota: Int? = null
     ): PagoRemoto {
+
 
         require(idUsuario > 0L)
         require(idCompromiso > 0L)
@@ -60,7 +63,9 @@ class PagosRepository(
                 idCompromiso = idCompromiso,
                 monto = monto,
                 fechaPago = LocalDate.now().toString(),
-                metodoPago = metodoPago.trim()
+                metodoPago = metodoPago.trim(),
+                numeroCuota = numeroCuota
+
             )
         )
     }

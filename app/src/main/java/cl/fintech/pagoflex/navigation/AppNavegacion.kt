@@ -54,6 +54,11 @@ import androidx.compose.runtime.LaunchedEffect
 import cl.fintech.pagoflex.viewmodel.PagosViewModel
 import cl.fintech.pagoflex.viewmodel.FotoPerfilViewModel
 import cl.fintech.pagoflex.ui.screens.AdministradorScreen
+import cl.fintech.pagoflex.data.remote.CuotaRemota
+import kotlinx.coroutines.CancellationException
+import androidx.compose.runtime.remember
+import cl.fintech.pagoflex.model.EstadoCompromiso
+
 
 
 @Composable
@@ -75,6 +80,7 @@ fun AppNavegacion() {
     }
 
     val compromisos by compromisosViewModel.compromisos.collectAsStateWithLifecycle()
+    val cuotasPendientes by compromisosViewModel.cuotasPendientes.collectAsStateWithLifecycle()
     val resumenCompromisos by compromisosViewModel.resumenCompromisos.collectAsStateWithLifecycle()
     val cargandoCompromisos by compromisosViewModel.cargando.collectAsStateWithLifecycle()
     val errorCompromisos by compromisosViewModel.errorCarga.collectAsStateWithLifecycle()
@@ -196,6 +202,7 @@ fun AppNavegacion() {
                     resumenCompromisos = resumenCompromisos,
                     cargandoCompromisos = cargandoCompromisos,
                     errorCompromisos = errorCompromisos,
+                    cuotasPendientes = cuotasPendientes,
                     onActualizar = compromisosViewModel::actualizar,
                     estadoCotizaciones = estadoCotizaciones,
                     nombreEmpresa = compromisosViewModel::nombreEmpresa,
@@ -406,10 +413,63 @@ fun AppNavegacion() {
             LaunchedEffect(folio) {
                 pagosViewModel.limpiarEstadoRegistro()
             }
+
             val compromiso = compromisos.firstOrNull { it.folio == folio }
+
             if (compromiso != null) {
+                var cuotaPendiente by remember(folio) {
+                    mutableStateOf<CuotaRemota?>(null)
+                }
+                var cargandoCuota by remember(folio) {
+                    mutableStateOf(false)
+                }
+                var errorCuota by remember(folio) {
+                    mutableStateOf<String?>(null)
+                }
+
+                LaunchedEffect(folio, compromiso.totalCuotas, compromiso.estado) {
+                    cuotaPendiente = null
+                    errorCuota = null
+
+                    val totalCuotas = compromiso.totalCuotas ?: 1
+                    val idCompromiso = compromiso.folio
+                        .removePrefix("REM-")
+                        .toLongOrNull()
+
+
+                    if (totalCuotas > 1 &&
+                        compromiso.estado != EstadoCompromiso.PAGADO
+                    ) {
+                        cargandoCuota = true
+
+                        try {
+                            if (idCompromiso == null) {
+                                errorCuota = "Identificador de compromiso inválido."
+                            } else {
+                                cuotaPendiente =
+                                    compromisosViewModel.consultarSiguienteCuotaPendiente(
+                                        idCompromiso = idCompromiso,
+                                        totalCuotas = totalCuotas
+                                    )
+                            }
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (error: Exception) {
+                            errorCuota = "No se pudo consultar la siguiente cuota."
+                        } finally {
+                            cargandoCuota = false
+                        }
+                    } else {
+                        cargandoCuota = false
+                    }
+                }
+
                 DetalleCompromisoScreen(
+
                     compromiso = compromiso,
+                    cuotaPendiente = cuotaPendiente,
+                    cargandoCuota = cargandoCuota,
+                    errorCuota = errorCuota,
                     nombreEmpresa = compromisosViewModel.nombreEmpresa(compromiso.codigoEmpresa),
                     diasAtraso = compromisosViewModel.diasDeAtraso(compromiso),
                     recargo = compromisosViewModel.recargoDe(compromiso),
@@ -422,18 +482,44 @@ fun AppNavegacion() {
                             .removePrefix("REM-")
                             .toLongOrNull()
 
+                        val esPagoEnCuotas = (compromiso.totalCuotas ?: 1) > 1
+
+                        val cuotaParaPagar = if (esPagoEnCuotas) {
+                            cuotaPendiente
+                        } else {
+                            null
+                        }
+
+                        val montoParaPagar = if (esPagoEnCuotas) {
+                            cuotaParaPagar?.monto
+                        } else {
+                            BigDecimal.valueOf(compromiso.monto.toLong())
+                        }
+
+
                         if (
                             usuario != null &&
                             usuario.rol == Rol.USUARIO_FINAL &&
                             idCompromiso != null &&
                             compromiso.idUsuario == usuario.id &&
-                            compromiso.monto > 0 &&
+
+                            montoParaPagar != null &&
+                            montoParaPagar > BigDecimal.ZERO &&
+                            (!esPagoEnCuotas || (
+                                    cuotaParaPagar != null &&
+                                            !cargandoCuota &&
+                                            errorCuota == null
+                                    )) &&
+
                             compromisosViewModel.motivoDe(compromiso) == null
                         ) {
                             pagosViewModel.registrarPago(
                                 idUsuario = usuario.id,
                                 idCompromiso = idCompromiso,
-                                monto = BigDecimal.valueOf(compromiso.monto.toLong()),
+
+                                monto = montoParaPagar,
+                                numeroCuota = cuotaParaPagar?.numeroCuota,
+
                                 onRegistrado = {
                                     compromisosViewModel.actualizar()
                                     if (

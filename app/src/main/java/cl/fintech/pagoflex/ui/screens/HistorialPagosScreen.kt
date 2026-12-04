@@ -662,7 +662,15 @@ fun HistorialPagosScreen(
                                     }
                                 }
                                 Text(
-                                    "Pago #${pago.idPago}",
+                                    pago.numeroCuota?.let { numero ->
+                                        val total = compromiso?.totalCuotas
+
+                                        if (total != null && total > 1) {
+                                            "Cuota $numero de $total · Pago #${pago.idPago}"
+                                        } else {
+                                            "Cuota $numero · Pago #${pago.idPago}"
+                                        }
+                                    } ?: "Pago #${pago.idPago}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

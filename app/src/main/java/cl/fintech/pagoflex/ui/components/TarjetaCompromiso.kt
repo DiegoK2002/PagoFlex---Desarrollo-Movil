@@ -38,6 +38,7 @@ import cl.fintech.pagoflex.model.EstadoCompromiso
 import cl.fintech.pagoflex.ui.theme.ColoresEstado
 import cl.fintech.pagoflex.util.formatearFecha
 import cl.fintech.pagoflex.util.formatearPesos
+import cl.fintech.pagoflex.data.remote.CuotaRemota
 
 fun colorDeEstado(estado: EstadoCompromiso): Color = when (estado) {
     EstadoCompromiso.PENDIENTE -> ColoresEstado.Pendiente
@@ -65,7 +66,9 @@ fun TarjetaCompromiso(
     importe: Int,
     modifier: Modifier = Modifier,
     importeConvertido: String? = null,
+    cuotaPendiente: CuotaRemota? = null,
     onClick: () -> Unit = {}
+
 ) {
     val origenInteraccion = remember { MutableInteractionSource() }
     val estaPresionada by origenInteraccion.collectIsPressedAsState()
@@ -77,6 +80,19 @@ fun TarjetaCompromiso(
         ),
         label = "PresionTarjetaCompromiso"
     )
+
+    val fechaVencimientoVisible = if (
+        (compromiso.totalCuotas ?: 1) > 1 &&
+        (compromiso.estado == EstadoCompromiso.PENDIENTE ||
+         compromiso.estado == EstadoCompromiso.VENCIDO)
+    ) {
+        cuotaPendiente?.fechaVencimientoLocal()
+    } else {
+        compromiso.fechaVencimiento
+    }
+
+    val planCompletado = (compromiso.totalCuotas ?: 1) > 1 &&
+        compromiso.estado == EstadoCompromiso.PAGADO
 
     val esOscuro = isSystemInDarkTheme()
     val colorEstado = if (esOscuro) {
@@ -176,7 +192,9 @@ fun TarjetaCompromiso(
                 val totalCuotas = compromiso.totalCuotas ?: 1
 
                 Text(
-                    text = if (totalCuotas > 1) {
+                    text = if (planCompletado) {
+                        "$totalCuotas de $totalCuotas cuotas pagadas"
+                    } else if (totalCuotas > 1) {
                         "$totalCuotas cuotas mensuales"
                     } else {
                         "Pago único"
@@ -186,34 +204,84 @@ fun TarjetaCompromiso(
                     fontWeight = FontWeight.SemiBold
                 )
 
+
+                val esPlanPendiente = totalCuotas > 1 &&
+                        compromiso.estado != EstadoCompromiso.PAGADO
+
+                val cuotaValida = cuotaPendiente?.takeIf {
+                    it.numeroCuota in 1..totalCuotas &&
+                            it.monto.signum() > 0
+                }
+
+                val montoVisible = when {
+                    esPlanPendiente && cuotaValida == null ->
+                        "Importe no disponible"
+
+                    esPlanPendiente ->
+                        importeConvertido
+                            ?: formatearPesos(cuotaValida!!.monto)
+
+                    else ->
+                        importeConvertido ?: formatearPesos(importe)
+                }
+
                 Crossfade(
-                    targetState = importeConvertido ?: formatearPesos(importe),
+                    targetState = montoVisible,
                     animationSpec = tween(durationMillis = 240),
                     label = "CambioMonedaCompromiso"
-                ) { montoVisible ->
+                ) { monto ->
                     Text(
-                        text = montoVisible,
+                        text = monto,
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.Bold
                     )
                 }
-                if (importeConvertido != null) {
+
+                if (esPlanPendiente) {
+                    if (cuotaValida != null) {
+                        Text(
+                            text = "Cuota ${cuotaValida.numeroCuota} de $totalCuotas · Importe a pagar",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        if (importeConvertido != null) {
+                            Text(
+                                text = "Importe real: ${formatearPesos(cuotaValida.monto)} CLP",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = "No se ha podido consultar la cuota pendiente.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
                     Text(
-                        text = "Equivalente aproximado · Importe real: ${formatearPesos(importe)} CLP",
+                        text = "Total del compromiso: ${formatearPesos(compromiso.monto)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
                     Text(
-                        text = "Monto en pesos chilenos",
+                        text = if (importeConvertido != null) {
+                            "Equivalente aproximado · Importe real: ${formatearPesos(importe)} CLP"
+                        } else {
+                            "Monto en pesos chilenos"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+
                 }
             }
 
             if (avisoRecargo != null) {
+
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = MaterialTheme.colorScheme.errorContainer
@@ -237,12 +305,12 @@ fun TarjetaCompromiso(
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        text = "VENCIMIENTO",
+                        text = if (planCompletado) "ESTADO DEL PLAN" else "VENCIMIENTO",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = formatearFecha(compromiso.fechaVencimiento),
+                        text = if (planCompletado) "Plan completado" else (fechaVencimientoVisible?.let { formatearFecha(it) } ?: "No disponible"),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurface
                     )

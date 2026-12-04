@@ -47,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import cl.fintech.pagoflex.data.remote.CuotaRemota
 import cl.fintech.pagoflex.model.Compromiso
 import cl.fintech.pagoflex.model.EstadoCompromiso
 import cl.fintech.pagoflex.model.MotivoNoPago
@@ -82,8 +83,12 @@ fun DetalleCompromisoScreen(
     procesandoReporte: Boolean = false,
     pagosHabilitados: Boolean = false,
     registrandoPago: Boolean = false,
-    errorPago: String? = null
+    errorPago: String? = null,
+    cuotaPendiente: CuotaRemota? = null,
+    cargandoCuota: Boolean = false,
+    errorCuota: String? = null
 ) {
+
     var mostrarConfirmacion by remember { mutableStateOf(false) }
     var mostrarFormulario by remember { mutableStateOf(false) }
     var motivoReporte by remember { mutableStateOf("Ya pagué por otro medio") }
@@ -93,23 +98,35 @@ fun DetalleCompromisoScreen(
     val estadoDesplazamiento = rememberScrollState()
 
     val estaPagado = compromiso.estado == EstadoCompromiso.PAGADO
+    val planCompletado = estaPagado && (compromiso.totalCuotas ?: 1) > 1
     val admiteGestiones = compromiso.estado == EstadoCompromiso.PENDIENTE ||
             compromiso.estado == EstadoCompromiso.VENCIDO
     val puedeReportar = operacionesHabilitadas && admiteGestiones
-    val puedeAgendar = admiteGestiones && !compromiso.fechaVencimiento.isBefore(LocalDate.now())
+    val fechaVencimientoVisible = if (
+        (compromiso.totalCuotas ?: 1) > 1 && admiteGestiones
+    ) {
+        cuotaPendiente?.fechaVencimientoLocal()
+    } else {
+        compromiso.fechaVencimiento
+    }
+
+    val puedeAgendar = admiteGestiones &&
+        fechaVencimientoVisible?.isBefore(LocalDate.now()) == false
     val contexto = LocalContext.current
     val colorEstado = colorDeEstado(compromiso.estado)
-    val diasHastaVencimiento = ChronoUnit.DAYS.between(
-        LocalDate.now(), compromiso.fechaVencimiento
-    )
+    val diasHastaVencimiento = fechaVencimientoVisible?.let {
+        ChronoUnit.DAYS.between(LocalDate.now(), it)
+    }
 
     val mensajeOrientacion = when {
+        planCompletado -> "Todas las cuotas están pagadas. Puedes consultar tus comprobantes en el historial de pagos."
         estaPagado -> "Este compromiso ya está pagado. Puedes consultar su comprobante."
         compromiso.estado == EstadoCompromiso.ANULADO ->
             "Este compromiso fue anulado. No necesitas registrar ningún pago."
         compromiso.estado == EstadoCompromiso.EN_REVISION ->
             "El compromiso está en revisión. Consulta el seguimiento de tu reporte."
         motivoNoPago != null -> textoMotivo(motivoNoPago, anterior)
+        diasHastaVencimiento == null -> "Fecha de vencimiento de la cuota no disponible."
         diasHastaVencimiento < 0 -> {
             val dias = -diasHastaVencimiento
             if (dias == 1L) "El plazo venció hace 1 día. Revisa el recargo antes de registrar el pago."
@@ -120,14 +137,19 @@ fun DetalleCompromisoScreen(
         else -> "Faltan $diasHastaVencimiento días para el vencimiento. Puedes pagar por adelantado o agendar un recordatorio."
     }
 
-    val agregarAlCalendario: () -> Unit = {
-        val inicio = compromiso.fechaVencimiento
-            .atStartOfDay(ZoneOffset.UTC)
+    val agregarAlCalendario: () -> Unit = calendario@{
+        val fecha = fechaVencimientoVisible ?: return@calendario
+        val zonaLocal = java.time.ZoneId.systemDefault()
+
+        val inicio = fecha
+            .atTime(9, 0)
+            .atZone(zonaLocal)
             .toInstant()
             .toEpochMilli()
-        val fin = compromiso.fechaVencimiento
-            .plusDays(1)
-            .atStartOfDay(ZoneOffset.UTC)
+
+        val fin = fecha
+            .atTime(9, 30)
+            .atZone(zonaLocal)
             .toInstant()
             .toEpochMilli()
 
@@ -135,7 +157,7 @@ fun DetalleCompromisoScreen(
             data = CalendarContract.Events.CONTENT_URI
             putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, inicio)
             putExtra(CalendarContract.EXTRA_EVENT_END_TIME, fin)
-            putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, true)
+            putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, false)
             putExtra(CalendarContract.Events.TITLE, "PagoFlex - ${textoConcepto(compromiso)}")
             putExtra(
                 CalendarContract.Events.DESCRIPTION,
@@ -255,6 +277,7 @@ fun DetalleCompromisoScreen(
                     ) {
                         Text(
                             text = when {
+                                planCompletado -> "PLAN COMPLETADO"
                                 estaPagado -> "PAGO REGISTRADO"
                                 admiteGestiones -> "REGISTRAR PAGO"
                                 else -> "ESTADO DEL COMPROMISO"
@@ -264,18 +287,60 @@ fun DetalleCompromisoScreen(
                             color = MaterialTheme.colorScheme.primary
                         )
 
+
                         if (estaPagado || admiteGestiones) {
-                            Text(
-                                text = formatearPesos(total),
-                                style = MaterialTheme.typography.headlineLarge,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = if (estaPagado) "Importe registrado" else "Total a registrar en CLP",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            val esPlanCuotas = (compromiso.totalCuotas ?: 1) > 1
+
+                            if (esPlanCuotas && !estaPagado) {
+                                val cuota = cuotaPendiente
+
+                                if (cuota != null) {
+                                    Text(
+                                        text = formatearPesos(cuota.monto),
+                                        style = MaterialTheme.typography.headlineLarge,
+                                        fontWeight = FontWeight.Bold
+                                    )
+
+                                    Text(
+                                        text = "Cuota ${cuota.numeroCuota} de ${compromiso.totalCuotas} · Importe a pagar",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                } else {
+                                    Text(
+                                        text = if (cargandoCuota) {
+                                            "Consultando importe de la cuota..."
+                                        } else {
+                                            "Importe de la cuota no disponible"
+                                        },
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                }
+
+                                Text(
+                                    text = "Total del compromiso: ${formatearPesos(compromiso.monto)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else {
+                                Text(
+                                    text = formatearPesos(total),
+                                    style = MaterialTheme.typography.headlineLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+
+                                Text(
+                                    text = if (estaPagado) {
+                                        if (planCompletado) "Importe total del compromiso" else "Importe registrado"
+                                    } else {
+                                        "Total a registrar en CLP"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
+
 
                         if (recargo > 0 && (estaPagado || admiteGestiones)) {
                             Surface(
@@ -308,7 +373,7 @@ fun DetalleCompromisoScreen(
                         if (estaPagado) {
                             if (operacionesHabilitadas || pagosHabilitados) {
                                 BotonPrincipal(
-                                    texto = "Consultar comprobante",
+                                    texto = if (planCompletado) "Consultar último comprobante" else "Consultar comprobante",
                                     onClick = onVerComprobante,
                                     modifier = Modifier.fillMaxWidth()
                                 )
@@ -320,12 +385,40 @@ fun DetalleCompromisoScreen(
                                 )
                             }
                         } else if (admiteGestiones && pagosHabilitados) {
+
                             BotonPrincipal(
                                 texto = "Registrar pago",
                                 onClick = { mostrarConfirmacion = true },
-                                habilitado = motivoNoPago == null && !registrandoPago,
+                                habilitado = motivoNoPago == null &&
+                                        !registrandoPago &&
+                                        (
+                                                (compromiso.totalCuotas ?: 1) <= 1 ||
+                                                        (
+                                                                cuotaPendiente != null &&
+                                                                        !cargandoCuota &&
+                                                                        errorCuota == null
+                                                                )
+                                                ),
                                 modifier = Modifier.fillMaxWidth()
                             )
+
+                            if ((compromiso.totalCuotas ?: 1) > 1) {
+                                if (cargandoCuota) {
+                                    Text("Consultando siguiente cuota...")
+                                }
+
+                                if (errorCuota != null) {
+                                    Text(
+                                        text = errorCuota,
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                }
+
+                                if (!cargandoCuota && errorCuota == null && cuotaPendiente == null) {
+                                    Text("No hay cuotas pendientes disponibles.")
+                                }
+                            }
+
                             if (registrandoPago) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -432,7 +525,12 @@ fun DetalleCompromisoScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text("Folio: ${compromiso.folio}")
-                            Text("Vencimiento: ${formatearFecha(compromiso.fechaVencimiento)}")
+                            if (planCompletado) {
+                                Text("Estado del plan: Completado")
+                                Text("Cuotas pagadas: ${compromiso.totalCuotas} de ${compromiso.totalCuotas}")
+                            } else {
+                                Text("Vencimiento: ${fechaVencimientoVisible?.let { formatearFecha(it) } ?: "No disponible"}")
+                            }
 
                             val totalCuotas = compromiso.totalCuotas ?: 1
 
@@ -469,15 +567,35 @@ fun DetalleCompromisoScreen(
         AlertDialog(
             onDismissRequest = { mostrarConfirmacion = false },
             title = { Text("Registrar pago") },
+
             text = {
-                Text(
+                val esPagoEnCuotas = (compromiso.totalCuotas ?: 1) > 1
+
+                val mensaje = if (esPagoEnCuotas) {
+                    val cuota = cuotaPendiente
+
+                    if (cuota != null) {
+                        "Se registrará el pago de la cuota ${cuota.numeroCuota} " +
+                                "de ${compromiso.totalCuotas} por " +
+                                "${formatearPesos(cuota.monto)} " +
+                                "para $nombreEmpresa, con método TRANSFERENCIA."
+                    } else {
+                        "No se pudo obtener la cuota pendiente."
+                    }
+                } else {
                     "Se registrará un pago de ${formatearPesos(compromiso.monto)} " +
-                            "para $nombreEmpresa, con método TRANSFERENCIA. "
-                )
+                            "para $nombreEmpresa, con método TRANSFERENCIA."
+                }
+
+                Text(mensaje)
             },
+
             confirmButton = {
                 TextButton(
-                    enabled = !registrandoPago,
+
+                    enabled = !registrandoPago &&
+                            ((compromiso.totalCuotas ?: 1) <= 1 || cuotaPendiente != null),
+
                     onClick = {
                         mostrarConfirmacion = false
                         onConfirmarPago()

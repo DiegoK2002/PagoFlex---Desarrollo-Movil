@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import cl.fintech.pagoflex.data.remote.ApiClient
 import cl.fintech.pagoflex.data.remote.CompromisosRepository
+import cl.fintech.pagoflex.data.remote.CuotaRemota
 import cl.fintech.pagoflex.data.remote.PagosRepository
 import cl.fintech.pagoflex.data.remote.aCompromiso
 import cl.fintech.pagoflex.model.Compromiso
@@ -50,9 +51,28 @@ class CompromisosViewModel(
     val compromisos: StateFlow<List<Compromiso>> =
         _compromisos.asStateFlow()
 
+
+    private val _cuotasPendientes =
+        MutableStateFlow<Map<String, CuotaRemota>>(emptyMap())
+
+    val cuotasPendientes: StateFlow<Map<String, CuotaRemota>> =
+        _cuotasPendientes.asStateFlow()
+
+
+    suspend fun consultarSiguienteCuotaPendiente(
+        idCompromiso: Long,
+        totalCuotas: Int
+    ): CuotaRemota? {
+        return repositorio.consultarSiguienteCuotaPendiente(
+            idCompromiso = idCompromiso,
+            totalCuotas = totalCuotas
+        )
+    }
+
+
     private val _resumenCompromisos = MutableStateFlow(
         ResumenCompromisos(
-            totalPorPagarMes = 0,
+            totalPorPagarMes = java.math.BigDecimal.ZERO,
             proximoVencimiento = null,
             cantidadVencidos = 0
         )
@@ -101,12 +121,13 @@ class CompromisosViewModel(
 
     private fun reiniciarDatos() {
         _compromisos.value = emptyList()
+        _cuotasPendientes.value = emptyMap()
         _pagos.value = emptyList()
         _indicadorCumplimiento.value =
             IndicadorCumplimiento(0, 0)
         _reconocimientos.value = emptyList()
         _resumenCompromisos.value = ResumenCompromisos(
-            totalPorPagarMes = 0,
+            totalPorPagarMes = java.math.BigDecimal.ZERO,
             proximoVencimiento = null,
             cantidadVencidos = 0
         )
@@ -193,6 +214,110 @@ class CompromisosViewModel(
                 nombresEmpresas = empresas
                 _compromisos.value = resultado
 
+                val cuotasDelMes =
+                    mutableMapOf<String, java.math.BigDecimal>()
+
+                val mesActual = java.time.YearMonth.from(hoy)
+
+                var datosCuotasIncompletos = false
+
+                kotlinx.coroutines.coroutineScope {
+                    resultado.filter {
+                        (it.totalCuotas ?: 1) > 1 &&
+                            (it.estado == EstadoCompromiso.PENDIENTE ||
+                             it.estado == EstadoCompromiso.VENCIDO)
+                    }.forEach { compromiso ->
+                        launch {
+                            try {
+                                val id = compromiso.folio
+                                    .removePrefix("REM-")
+                                    .toLong()
+
+                                val totalCuotas =
+                                    compromiso.totalCuotas ?: 1
+
+                                val cuota = repositorio
+                                    .consultarSiguienteCuotaPendiente(
+                                        idCompromiso = id,
+                                        totalCuotas = totalCuotas
+                                    )
+
+                                if (idUsuario != usuarioSolicitado) {
+                                    return@launch
+                                }
+
+                                requireNotNull(cuota)
+                                require(cuota.idCompromiso == id)
+                                require(cuota.numeroCuota in 1..totalCuotas)
+                                require(cuota.monto.signum() > 0)
+
+                                val fecha = requireNotNull(
+                                    cuota.fechaVencimientoLocal()
+                                )
+
+                                _cuotasPendientes.value =
+                                    _cuotasPendientes.value +
+                                        (compromiso.folio to cuota)
+
+                                val mesCuota =
+                                    java.time.YearMonth.from(fecha)
+
+                                if (mesCuota == mesActual) {
+
+                                    cuotasDelMes[compromiso.folio] =
+                                        cuota.monto
+
+                                } else if (mesCuota.isBefore(mesActual)) {
+
+                                    val diferencia =
+                                        java.time.temporal.ChronoUnit.MONTHS
+                                            .between(mesCuota, mesActual)
+
+                                    val numeroMes =
+                                        cuota.numeroCuota.toLong() + diferencia
+
+                                    if (numeroMes in 1L..totalCuotas.toLong()) {
+
+                                        val cuotaMes =
+                                            repositorio.consultarCuota(
+                                                id,
+                                                numeroMes.toInt()
+                                            )
+
+                                        require(cuotaMes.idCompromiso == id)
+                                        require(cuotaMes.numeroCuota == numeroMes.toInt())
+
+                                        val fechaMes = requireNotNull(
+                                            cuotaMes.fechaVencimientoLocal()
+                                        )
+
+                                        require(
+                                            java.time.YearMonth.from(fechaMes) ==
+                                                mesActual
+                                        )
+
+                                        when (cuotaMes.estado.uppercase()) {
+                                            "PENDIENTE" -> {
+                                                require(cuotaMes.monto.signum() > 0)
+                                                cuotasDelMes[compromiso.folio] =
+                                                    cuotaMes.monto
+                                            }
+                                            "PAGADO" -> Unit
+                                            else -> error("Estado de cuota desconocido")
+                                        }
+                                    }
+                                }
+
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (error: Exception) {
+                                datosCuotasIncompletos = true
+                            }
+                        }
+                    }
+                }
+
+
                 if (pagosConfirmados != null) {
                     _pagos.value = pagosConfirmados
                     _reconocimientos.value =
@@ -204,7 +329,11 @@ class CompromisosViewModel(
                 _resumenCompromisos.value =
                     calcularResumenCompromisos(
                         compromisos = resultado,
-                        importeDe = ::importeDe
+                        importeDe = ::importeDe,
+                        hoy = hoy,
+                        cuotasPendientes = _cuotasPendientes.value,
+                        cuotasDelMes = cuotasDelMes,
+                        datosCuotasIncompletos = datosCuotasIncompletos
                     )
 
             } catch (error: CancellationException) {

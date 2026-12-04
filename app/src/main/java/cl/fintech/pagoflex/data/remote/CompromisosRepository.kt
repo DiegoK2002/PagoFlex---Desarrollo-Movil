@@ -1,3 +1,4 @@
+
 package cl.fintech.pagoflex.data.remote
 
 class CompromisosRepository(
@@ -19,4 +20,43 @@ class CompromisosRepository(
                 compromiso.fechaVencimiento
             }
     }
+
+    suspend fun consultarCuota(
+        idCompromiso: Long,
+        numeroCuota: Int
+    ): CuotaRemota {
+
+        require(idCompromiso > 0L)
+        require(numeroCuota > 0)
+
+        return api.consultarCuota(
+            idCompromiso = idCompromiso,
+            numeroCuota = numeroCuota
+        )
+    }
+
+    suspend fun consultarSiguienteCuotaPendiente(
+        idCompromiso: Long,
+        totalCuotas: Int
+    ): CuotaRemota? {
+
+        require(idCompromiso > 0L)
+        require(totalCuotas in 2..12)
+
+        for (numero in 1..totalCuotas) {
+            val cuota = consultarCuota(
+                idCompromiso = idCompromiso,
+                numeroCuota = numero
+            )
+
+            when (cuota.estado.uppercase()) {
+                "PAGADO" -> continue
+                "PENDIENTE" -> return cuota
+                else -> error("Estado de cuota no reconocido")
+            }
+        }
+
+        return null
+    }
+
 }

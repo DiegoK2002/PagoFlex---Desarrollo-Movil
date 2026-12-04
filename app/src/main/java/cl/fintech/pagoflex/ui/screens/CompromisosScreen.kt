@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import cl.fintech.pagoflex.data.remote.CuotaRemota
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -83,7 +84,9 @@ fun CompromisosScreen(
     resumenCompromisos: ResumenCompromisos? = null,
     cargandoCompromisos: Boolean = false,
     errorCompromisos: String? = null,
+    cuotasPendientes: Map<String, CuotaRemota> = emptyMap(),
     onActualizar: () -> Unit
+
 ) {
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -369,7 +372,7 @@ fun CompromisosScreen(
                                             color = Color.White.copy(alpha = 0.9f)
                                         )
                                         Text(
-                                            text = formatearPesos(resumenCompromisos.totalPorPagarMes),
+                                            text = if (resumenCompromisos.datosCuotasIncompletos) "No disponible" else formatearPesos(resumenCompromisos.totalPorPagarMes),
                                             style = MaterialTheme.typography.headlineLarge,
                                             fontWeight = FontWeight.Bold,
                                             color = Color.White,
@@ -400,7 +403,7 @@ fun CompromisosScreen(
                                                 color = Color.White.copy(alpha = 0.8f)
                                             )
                                             Text(
-                                                text = proximoVencimiento,
+                                                text = if (resumenCompromisos.datosCuotasIncompletos) "No disponible" else proximoVencimiento,
                                                 style = MaterialTheme.typography.titleSmall,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = Color.White
@@ -421,7 +424,7 @@ fun CompromisosScreen(
                                                 color = Color.White.copy(alpha = 0.17f)
                                             ) {
                                                 Text(
-                                                    text = "$cantidadVencidos",
+                                                    text = if (resumenCompromisos.datosCuotasIncompletos) "—" else "$cantidadVencidos",
                                                     modifier = Modifier.padding(
                                                         horizontal = 14.dp,
                                                         vertical = 5.dp
@@ -518,22 +521,40 @@ fun CompromisosScreen(
                             items(compromisosVisibles) { compromiso ->
                                 val importe = importeDe(compromiso)
 
+
+                                val esPlanPendiente =
+                                    (compromiso.totalCuotas ?: 1) > 1 &&
+                                            compromiso.estado != EstadoCompromiso.PAGADO
+
+                                val cuotaActual = cuotasPendientes[compromiso.folio]
+
+                                val importeParaConvertir = if (esPlanPendiente) {
+                                    cuotaActual?.monto?.toDouble()
+                                } else {
+                                    importe.toDouble()
+                                }
+
+
                                 val cotizacion = when (monedaSeleccionada) {
                                     "EUR" -> estadoCotizaciones.valorEuro
                                     "USD" -> estadoCotizaciones.valorDolar
                                     else -> null
                                 }
 
+
                                 val importeConvertido = if (
-                                    cotizacion != null && cotizacion > 0.0
+                                    cotizacion != null &&
+                                    cotizacion > 0.0 &&
+                                    importeParaConvertir != null
                                 ) {
+
                                     val idioma = if (monedaSeleccionada == "EUR") {
                                         Locale.GERMANY
                                     } else {
                                         Locale.US
                                     }
 
-                                    val monto = importe.toDouble() / cotizacion
+                                    val monto = importeParaConvertir / cotizacion
 
                                     "$monedaSeleccionada ${String.format(idioma, "%,.2f", monto)}"
                                 } else {
@@ -545,6 +566,7 @@ fun CompromisosScreen(
                                     nombreEmpresa = nombreEmpresa(compromiso.codigoEmpresa),
                                     importe = importe,
                                     importeConvertido = importeConvertido,
+                                    cuotaPendiente = cuotaActual,
                                     onClick = { onVerDetalle(compromiso.folio) }
                                 )
                             }
