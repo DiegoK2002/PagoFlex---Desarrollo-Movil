@@ -60,6 +60,7 @@ import cl.fintech.pagoflex.ui.components.textoConcepto
 import cl.fintech.pagoflex.ui.theme.Dimens
 import cl.fintech.pagoflex.util.formatearFecha
 import cl.fintech.pagoflex.util.formatearPesos
+import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
@@ -70,8 +71,8 @@ fun DetalleCompromisoScreen(
     compromiso: Compromiso,
     nombreEmpresa: String,
     diasAtraso: Int,
-    recargo: Int,
-    total: Int,
+    recargo: BigDecimal,
+    total: BigDecimal,
     motivoNoPago: MotivoNoPago?,
     anterior: Compromiso?,
     onVolver: () -> Unit,
@@ -342,7 +343,7 @@ fun DetalleCompromisoScreen(
                         }
 
 
-                        if (recargo > 0 && (estaPagado || admiteGestiones)) {
+                        if (recargo.signum() > 0 && (estaPagado || admiteGestiones)) {
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 color = MaterialTheme.colorScheme.surfaceVariant,
@@ -552,7 +553,7 @@ fun DetalleCompromisoScreen(
                             }
 
 
-                            if (recargo > 0 && (estaPagado || admiteGestiones)) {
+                            if (recargo.signum() > 0 && (estaPagado || admiteGestiones)) {
                                 Text("Importe original: ${formatearPesos(compromiso.monto)}")
                             }
 

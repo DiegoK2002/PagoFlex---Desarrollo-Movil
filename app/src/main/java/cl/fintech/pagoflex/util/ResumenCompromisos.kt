@@ -16,7 +16,7 @@ data class ResumenCompromisos(
 
 fun calcularResumenCompromisos(
     compromisos: List<Compromiso>,
-    importeDe: (Compromiso) -> Int,
+    importeDe: (Compromiso) -> BigDecimal,
     hoy: LocalDate = LocalDate.now(),
     cuotasPendientes: Map<String, CuotaRemota> = emptyMap(),
     cuotasDelMes: Map<String, BigDecimal> = emptyMap(),
@@ -48,7 +48,7 @@ fun calcularResumenCompromisos(
         } else if (
             YearMonth.from(compromiso.fechaVencimiento) == mesActual
         ) {
-            BigDecimal.valueOf(importeDe(compromiso).toLong())
+            importeDe(compromiso)
         } else {
             BigDecimal.ZERO
         }

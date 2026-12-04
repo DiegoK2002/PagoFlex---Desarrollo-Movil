@@ -27,7 +27,7 @@ fun CompromisoRemoto.aCompromiso(): Compromiso {
         concepto = nombre,
         numeroCuota = null,
         totalCuotas = totalCuotas?.takeIf { it > 1 },
-        monto = monto.intValueExact(),
+        monto = monto,
         fechaVencimiento = vencimiento,
         estado = estadoVisible
     )

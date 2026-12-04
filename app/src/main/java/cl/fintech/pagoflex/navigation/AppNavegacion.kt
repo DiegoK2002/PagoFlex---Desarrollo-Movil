@@ -501,7 +501,7 @@ fun AppNavegacion() {
                         val montoParaPagar = if (esPagoEnCuotas) {
                             cuotaParaPagar?.monto
                         } else {
-                            BigDecimal.valueOf(compromiso.monto.toLong())
+                            compromiso.monto
                         }
 
 

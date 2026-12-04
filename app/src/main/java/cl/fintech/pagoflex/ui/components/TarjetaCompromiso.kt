@@ -39,6 +39,7 @@ import cl.fintech.pagoflex.ui.theme.ColoresEstado
 import cl.fintech.pagoflex.util.formatearFecha
 import cl.fintech.pagoflex.util.formatearPesos
 import cl.fintech.pagoflex.data.remote.CuotaRemota
+import java.math.BigDecimal
 
 fun colorDeEstado(estado: EstadoCompromiso): Color = when (estado) {
     EstadoCompromiso.PENDIENTE -> ColoresEstado.Pendiente
@@ -63,7 +64,7 @@ fun textoConcepto(compromiso: Compromiso): String {
 fun TarjetaCompromiso(
     compromiso: Compromiso,
     nombreEmpresa: String,
-    importe: Int,
+    importe: BigDecimal,
     modifier: Modifier = Modifier,
     importeConvertido: String? = null,
     cuotaPendiente: CuotaRemota? = null,
@@ -108,7 +109,7 @@ fun TarjetaCompromiso(
     }
 
     val avisoRecargo = when {
-        importe == compromiso.monto -> null
+        importe.compareTo(compromiso.monto) == 0 -> null
         compromiso.estado == EstadoCompromiso.PAGADO -> "Se pagó con recargo por atraso"
         else -> "Incluye recargo por atraso"
     }

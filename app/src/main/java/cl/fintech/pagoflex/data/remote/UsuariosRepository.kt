@@ -15,6 +15,8 @@ class UsuariosRepository(
     ): Usuario {
         require(actual.id > 0L)
 
+        val autorizacionAnterior = CredencialesSesion.obtener()
+
         val respuesta = api.actualizarUsuario(
             actual.id,
             ActualizarUsuarioRequest(
@@ -24,6 +26,14 @@ class UsuariosRepository(
                 comuna = comuna.trim()
             )
         )
+
+        if (actual.correo != respuesta.correo) {
+            CredencialesSesion.actualizarCorreo(
+                correoAnterior = actual.correo,
+                correoNuevo = respuesta.correo,
+                autorizacionAnterior = autorizacionAnterior
+            )
+        }
 
         return actual.copy(
             nombres = respuesta.nombres,

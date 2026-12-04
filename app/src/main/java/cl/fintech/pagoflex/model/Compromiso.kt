@@ -1,5 +1,6 @@
 package cl.fintech.pagoflex.model
 
+import java.math.BigDecimal
 import java.time.LocalDate
 
 enum class EstadoCompromiso(val etiqueta: String) {
@@ -17,7 +18,7 @@ data class Compromiso(
     val concepto: String,
     val numeroCuota: Int?,
     val totalCuotas: Int?,
-    val monto: Int,
+    val monto: BigDecimal,
     val fechaVencimiento: LocalDate,
     val estado: EstadoCompromiso
 )

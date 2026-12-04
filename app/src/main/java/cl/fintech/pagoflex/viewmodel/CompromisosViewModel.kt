@@ -23,6 +23,7 @@ import cl.fintech.pagoflex.util.calcularDiasDeAtraso
 import cl.fintech.pagoflex.util.calcularResumenCompromisos
 import cl.fintech.pagoflex.util.compromisoAnterior
 import cl.fintech.pagoflex.util.motivoNoPagable
+import java.math.BigDecimal
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -303,7 +304,7 @@ class CompromisosViewModel(
                                 codigoEmpresa = compromiso.codigoEmpresa,
                                 concepto = compromiso.concepto,
                                 fechaHora = requireNotNull(obligacion.fechaPago).atStartOfDay(),
-                                montoPagado = remoto.monto.toInt(),
+                                montoPagado = remoto.monto,
                                 canal = remoto.metodoPago,
                                 aTiempo = obligacion.aTiempo,
                                 medioPago = remoto.metodoPago
@@ -407,9 +408,9 @@ class CompromisosViewModel(
         return calcularDiasDeAtraso(compromiso, hoy)
     }
 
-    fun recargoDe(compromiso: Compromiso): Int = 0
+    fun recargoDe(compromiso: Compromiso): BigDecimal = BigDecimal.ZERO
 
-    fun importeDe(compromiso: Compromiso): Int =
+    fun importeDe(compromiso: Compromiso): BigDecimal =
         compromiso.monto + recargoDe(compromiso)
 
     fun anteriorPendiente(

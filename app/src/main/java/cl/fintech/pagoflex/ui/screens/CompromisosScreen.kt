@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import cl.fintech.pagoflex.viewmodel.EstadoCotizaciones
+import java.math.BigDecimal
 import java.util.Locale
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.FilterChip
@@ -75,7 +76,7 @@ fun CompromisosScreen(
     compromisos: List<Compromiso>,
     estadoCotizaciones: EstadoCotizaciones,
     nombreEmpresa: (String) -> String,
-    importeDe: (Compromiso) -> Int,
+    importeDe: (Compromiso) -> BigDecimal,
     onVerDetalle: (String) -> Unit,
     onVerHistorial: () -> Unit,
     onVerReconocimientos: () -> Unit,
