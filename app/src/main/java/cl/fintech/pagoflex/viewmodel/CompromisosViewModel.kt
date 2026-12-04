@@ -195,7 +195,6 @@ class CompromisosViewModel(
                         it.estado != EstadoCompromiso.ANULADO &&
                         it.estado != EstadoCompromiso.EN_REVISION
                 }
-                // Una consulta por usuario y recarga; no por cuota.
                 val cuotasPorCompromiso = try {
                     if (planes.isEmpty()) {
                         emptyMap<Long, List<CuotaRemota>>()
@@ -315,7 +314,6 @@ class CompromisosViewModel(
                     } catch (error: CancellationException) {
                         throw error
                     } catch (error: Exception) {
-                        // No presentar porcentajes parciales si faltan datos.
                         _pagos.value = emptyList()
                         _reconocimientos.value = emptyList()
                         _indicadorCumplimiento.value = IndicadorCumplimiento(0, 0, false)

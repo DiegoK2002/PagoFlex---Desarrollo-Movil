@@ -3,7 +3,10 @@ package cl.fintech.pagoflex.viewmodel
 import cl.fintech.pagoflex.data.remote.ActualizarUsuarioRequest
 import cl.fintech.pagoflex.data.remote.CambiarContrasenaRequest
 import cl.fintech.pagoflex.data.remote.LoginRequest
-import cl.fintech.pagoflex.data.remote.RecuperarContrasenaRequest
+import cl.fintech.pagoflex.data.remote.CrearAgenteRequest
+import cl.fintech.pagoflex.data.remote.ActivarContrasenaRequest
+import cl.fintech.pagoflex.data.remote.SolicitarCodigoRecuperacionRequest
+import cl.fintech.pagoflex.data.remote.ConfirmarRecuperacionRequest
 import cl.fintech.pagoflex.data.remote.RegistroUsuarioRequest
 import cl.fintech.pagoflex.data.remote.UsuarioResponse
 import cl.fintech.pagoflex.data.remote.UsuariosApi
@@ -23,7 +26,11 @@ internal class UsuariosApiFalsa : UsuariosApi {
     override suspend fun desactivarUsuario(idUsuario: Long) { error("No debe llamar a la API") }
     override suspend fun actualizarUsuario(idUsuario: Long, datos: ActualizarUsuarioRequest): UsuarioResponse = error("No debe llamar a la API")
     override suspend fun cambiarContrasena(idUsuario: Long, datos: CambiarContrasenaRequest) { error("No debe llamar a la API") }
-    override suspend fun recuperarContrasena(datos: RecuperarContrasenaRequest) { error("No debe llamar a la API") }
+    override suspend fun crearAgente(datos: CrearAgenteRequest): UsuarioResponse = error("No debe llamar a la API")
+    override suspend fun crearAdministrador(datos: CrearAgenteRequest): UsuarioResponse = error("No debe llamar a la API")
+    override suspend fun activarContrasena(datos: ActivarContrasenaRequest) { error("No debe llamar a la API") }
+    override suspend fun solicitarCodigoRecuperacion(datos: SolicitarCodigoRecuperacionRequest) { error("No debe llamar a la API") }
+    override suspend fun confirmarRecuperacion(datos: ConfirmarRecuperacionRequest) { error("No debe llamar a la API") }
 }
 
 class EditarPerfilViewModelTest {

@@ -1,16 +1,31 @@
 package cl.fintech.pagoflex.viewmodel
 
+import cl.fintech.pagoflex.data.remote.UsuariosApi
 import cl.fintech.pagoflex.data.remote.UsuariosRepository
+import cl.fintech.pagoflex.data.remote.SolicitarCodigoRecuperacionRequest
+import cl.fintech.pagoflex.data.remote.ConfirmarRecuperacionRequest
 import cl.fintech.pagoflex.util.Validaciones
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class RecuperarContrasenaViewModelTest {
 
-    private fun crearViewModel() = RecuperarContrasenaViewModel(
-        UsuariosRepository(api = UsuariosApiFalsa())
+    private fun crearViewModel(
+        api: UsuariosApi = UsuariosApiFalsa()
+    ) = RecuperarContrasenaViewModel(
+        UsuariosRepository(api = api)
     )
 
     @Test
@@ -32,25 +47,68 @@ class RecuperarContrasenaViewModelTest {
 
         assertNotNull(viewModel.uiState.value.errorCorreo)
         assertNotNull(viewModel.uiState.value.errorRut)
-        assertNotNull(viewModel.uiState.value.errorContrasena)
+        assertNull(viewModel.uiState.value.errorContrasena)
+        assertFalse(viewModel.uiState.value.codigoSolicitado)
         assertFalse(viewModel.uiState.value.enviando)
+        assertFalse(viewModel.uiState.value.recuperada)
     }
 
     @Test
-    fun rechazaContrasenasQueNoCoinciden() {
-        val viewModel = crearViewModel()
-        viewModel.onCorreoCambia("b@b.cl")
-        viewModel.onRutNumeroCambia("12345678")
-        viewModel.onRutDvCambia(Validaciones.calcularDigitoVerificador("12345678").toString())
-        viewModel.onContrasenaCambia("ClaveNueva9!")
-        viewModel.onRepetirCambia("OtraClave8!")
+    fun rechazaContrasenasQueNoCoinciden() = runTest {
 
-        viewModel.onRecuperar()
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
 
-        assertEquals(
-            "Las contraseñas no coinciden",
-            viewModel.uiState.value.errorRepetir
-        )
-        assertFalse(viewModel.uiState.value.enviando)
+        try {
+            var solicitudes = 0
+            var confirmaciones = 0
+
+            val api = object : UsuariosApi by UsuariosApiFalsa() {
+
+                override suspend fun solicitarCodigoRecuperacion(
+                    datos: SolicitarCodigoRecuperacionRequest
+                ) {
+                    solicitudes++
+                }
+
+                override suspend fun confirmarRecuperacion(
+                    datos: ConfirmarRecuperacionRequest
+                ) {
+                    confirmaciones++
+                }
+            }
+
+            val viewModel = crearViewModel(api)
+
+            viewModel.onCorreoCambia("b@b.cl")
+            viewModel.onRutNumeroCambia("12345678")
+            viewModel.onRutDvCambia(
+                Validaciones.calcularDigitoVerificador("12345678").toString()
+            )
+
+            viewModel.onSolicitarCodigo()
+            advanceUntilIdle()
+
+            assertEquals(1, solicitudes)
+            assertTrue(viewModel.uiState.value.codigoSolicitado)
+
+            viewModel.onCodigoCambia("123456")
+            viewModel.onContrasenaCambia("ClaveNueva9!")
+            viewModel.onRepetirCambia("OtraClave8!")
+
+            viewModel.onConfirmarRecuperacion()
+            advanceUntilIdle()
+
+            assertEquals(
+                "Las contrase\u00f1as no coinciden",
+                viewModel.uiState.value.errorRepetir
+            )
+
+            assertFalse(viewModel.uiState.value.enviando)
+            assertFalse(viewModel.uiState.value.recuperada)
+            assertEquals(0, confirmaciones)
+
+        } finally {
+            Dispatchers.resetMain()
+        }
     }
 }

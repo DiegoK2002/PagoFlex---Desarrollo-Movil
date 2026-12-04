@@ -4,7 +4,6 @@ import cl.fintech.pagoflex.data.remote.PagoRemoto
 import cl.fintech.pagoflex.model.Compromiso
 import java.time.LocalDate
 
-// Una obligación representa un pago único o una cuota real del servidor.
 data class ObligacionCumplimiento(
     val compromiso: Compromiso,
     val numeroCuota: Int?,
