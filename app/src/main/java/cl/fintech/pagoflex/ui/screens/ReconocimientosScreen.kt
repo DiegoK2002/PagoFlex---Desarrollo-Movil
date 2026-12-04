@@ -228,7 +228,7 @@ fun ReconocimientosScreen(
                                     if (esConstancia) {
                                         "Cada mes cumplido suma a tu trayectoria."
                                     } else {
-                                        "Cada compromiso pagado a tiempo cuenta."
+                                        "Cada compromiso o cuota pagada a tiempo cuenta."
                                     },
                                     color = Color(0xFFE4E8FF),
                                     style = MaterialTheme.typography.bodyMedium

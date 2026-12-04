@@ -984,7 +984,7 @@ fun AdministradorScreen(
                                                 errorFormulario = "Ingresa un monto válido."
                                             }
                                             fecha == null -> {
-                                                errorFormulario = "Ingresa una fecha válida (AAAA-MM-DD)."
+                                                errorFormulario = "Selecciona una fecha de vencimiento válida."
                                             }
                                             else -> {
                                                 errorFormulario = null
@@ -1421,7 +1421,7 @@ fun AdministradorScreen(
                                     )
 
                                     Text(
-                                        text = "La cuenta nueva tendrá el rol Usuario final.",
+                                        text = "La cuenta nueva tendrá el rol Usuario.",
                                         style = MaterialTheme.typography.bodyMedium
                                     )
 

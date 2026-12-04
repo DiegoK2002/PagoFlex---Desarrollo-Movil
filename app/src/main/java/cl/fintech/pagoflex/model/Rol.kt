@@ -2,7 +2,7 @@
 package cl.fintech.pagoflex.model
 
 enum class Rol(val id: Long, val etiqueta: String) {
-    USUARIO_FINAL(1, "Usuario final"),
+    USUARIO_FINAL(1, "Usuario"),
     AGENTE(2, "Agente PagoFlex"),
     ADMINISTRADOR(3, "Administrador");
 
